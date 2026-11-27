@@ -399,5 +399,5 @@ CSV en bank leveren allebei `Transaction[]`. `groupRecurring()` maakt daar `Cand
 
 - [ ] **Step 5: Controleren op lekken, daarna commit en push**
   Run: `git ls-files | grep -Ei "\.env$|\.pem$|sessions\.json"`. Verwacht: geen uitvoer.
-  Run: `git grep -n "<werkgever>\|<kenteken>"`. Verwacht: geen uitvoer.
+  Run: `git grep -n "<werkgever>\|<kenteken>" (vul je eigen werkgever en kenteken in)`. Verwacht: geen uitvoer.
   Daarna: `git commit -am "chore: productie-start" && git push`.
