@@ -28,7 +28,7 @@ describe("CSV-import", () => {
     renderApp();
     await userEvent.upload(screen.getByTestId("csv-input"), csvFile(RABO));
     expect(await screen.findByRole("heading", { name: "Kies wat vast is" })).toBeInTheDocument();
-    expect(screen.getByText("2× · laatst 2026-10-09")).toBeInTheDocument();
+    expect(screen.getByText(/Uitgave · 2× · laatst 2026-10-09/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: /Netflix/ }));
     await userEvent.click(screen.getByText("Aangevinkte overnemen"));
     expect(stored()).toEqual([expect.objectContaining({ name: "Netflix", amount: 10.99, day: 9, type: "cost", freq: "m" })]);
