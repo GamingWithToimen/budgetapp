@@ -24,7 +24,7 @@ describe("Overzicht", () => {
     seed([item({ amount: 30 })]);
     renderApp();
     expect(document.getElementById("left")?.textContent).toBe("€ –");
-    expect(screen.getByText("Vul eerst je inkomen in")).toBeInTheDocument();
+    expect(document.querySelector(".hero")).toHaveTextContent("Vul eerst je inkomen in");
   });
 
   test("telt ontbrekende bedragen", () => {
@@ -49,7 +49,7 @@ describe("Overzicht", () => {
   test("taalwissel vertaalt het scherm", async () => {
     renderApp();
     await userEvent.selectOptions(screen.getByLabelText("Taal"), "en");
-    expect(screen.getByText("Left after fixed costs")).toBeInTheDocument();
+    expect(document.querySelector(".hero")).toHaveTextContent("Left after fixed costs");
   });
 });
 
