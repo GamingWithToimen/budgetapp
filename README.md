@@ -35,23 +35,28 @@ Het koppelen van je eigen rekeningen is gratis.
 1. Maak een account aan op https://enablebanking.com/cp.
 2. Maak een **applicatie** aan:
    - Environment: begin met **Sandbox** om te testen, daarna **Production**.
-   - Redirect URL: `http://localhost:5174/api/callback`
+   - Redirect URL: sandbox `http://localhost:5174/api/callback`; productie `https://localhost:5175/api/callback`
+     (productie accepteert alleen https)
    - Bewaar de private key (`.pem`). Die krijg je maar één keer.
 3. Zet het `.pem`-bestand in `apps/server/` en kopieer `apps/server/.env.example` naar
-   `apps/server/.env`. Vul daarin het application id in bij `EB_APP_ID`.
+   `apps/server/.env`. Vul daarin het application id in bij `EB_APP_ID`. Zet voor productie ook
+   `EB_REDIRECT_URL=https://localhost:5175/api/callback`: de app start dan zelf een kleine
+   https-ingang op poort 5175 die de terugkeer van de bank doorstuurt naar de app.
 4. Alleen voor productie: klik in het portaal bij je app op **Activate by linking accounts** en koppel
    je eigen rekening. De app staat daarna op "Restricted / Active". Je kunt dan alleen gegevens
    ophalen van de rekeningen die je zo hebt gekoppeld.
 5. Herstart de app met `npm start`. Klik onder **Banken** op **Rabobank koppelen** (inloggen met
    Rabo Bankieren) of **SpareBank 1 koppelen** (inloggen met BankID).
+   Bij productie toont je browser na het inloggen éénmalig een waarschuwing over het certificaat van
+   `localhost` (zelfondertekend, alleen op deze pc). Kies **Geavanceerd → Doorgaan naar localhost**.
 6. Klik op **Bank bijwerken**. Vink in het scherm **Kies wat vast is** aan wat vaste lasten of
    inkomsten zijn.
 
 De toestemming verloopt na maximaal 180 dagen. De app laat dan **Toestemming verlopen** zien. Klik
 daarna op **Opnieuw koppelen**.
 
-Weigert Enable Banking `http://localhost` als redirect-URL? Gebruik dan een andere URL die ze wel
-accepteren, en zet die bij `EB_REDIRECT_URL` in `.env`.
+Het certificaat en de sleutel van de https-ingang staan in `apps/server/data/` en worden niet in git
+opgeslagen.
 
 ## Privacy
 
