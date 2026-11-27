@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+*.pem
+apps/server/data/
+coverage/
+.superpowers/
+*.tsbuildinfo
