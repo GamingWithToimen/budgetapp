@@ -1,6 +1,8 @@
 import { applyPicks, csvToTransactions, decodeCsv, groupRecurring, type Candidate, type Item, type ItemType, type Transaction } from "@budget/core";
 import { useEffect, useState } from "react";
+import { Banks } from "./components/Banks";
 import { Nav, type NavKey } from "./components/Nav";
+import { NokRate } from "./components/NokRate";
 import { useI18n } from "./i18n";
 import { downloadBackup, readBackup } from "./backup";
 import { useBudget } from "./store";
@@ -18,7 +20,7 @@ export type View =
 export default function App() {
   const { t } = useI18n();
   const budget = useBudget();
-  const { items, setItems, nokEur } = budget;
+  const { items, setItems, nokEur, setNokEur } = budget;
   const [view, setView] = useState<View>({ view: "home" });
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -31,6 +33,15 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [view]);
+
+  // Terug van de bank: melding tonen en de URL opschonen.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const connected = q.get("connected");
+    if (connected !== null) setFlash(t.banks.connected(connected));
+    else if (q.has("connectError")) setFlash(t.banks.connectError);
+    if (connected !== null || q.has("connectError")) history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   const notice = flash ?? (budget.notice ? t.notices[budget.notice] : null);
   const back = (from: "home" | ItemType) => go(from === "home" ? { view: "home" } : { view: "list", type: from });
@@ -45,7 +56,7 @@ export default function App() {
   };
 
   /** Zelfde pad voor CSV en bank: transacties → kandidaten → "Kies wat vast is". */
-  const chooseFrom = (tx: Transaction[]) => go({ view: "choose", candidates: groupRecurring(tx) });
+  const chooseFrom = (tx: Transaction[], message: string | null = null) => go({ view: "choose", candidates: groupRecurring(tx) }, message);
 
   const importCsv = async (file: File) => {
     const tx = csvToTransactions(decodeCsv(await file.arrayBuffer()));
@@ -117,7 +128,13 @@ export default function App() {
         onImportCsv={importCsv}
         onBackupDownload={() => downloadBackup(items)}
         onBackupRestore={restoreBackup}
-      />
+      >
+        <NokRate value={nokEur} onChange={setNokEur} />
+        <Banks
+          onMessage={(m) => go({ view: "home" }, m)}
+          onSynced={(r, message) => (r.transactions.length || !message ? chooseFrom(r.transactions, message) : go({ view: "home" }, message))}
+        />
+      </Home>
     );
   }
 
