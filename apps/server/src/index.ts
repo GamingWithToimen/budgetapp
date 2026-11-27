@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createApp } from "./app";
+import { callbackPort, startCallbackServer } from "./callback";
 import { HOST, PORT } from "./config";
 import { createEbClient } from "./eb";
 
@@ -22,11 +23,13 @@ function loadEb() {
   return createEbClient({ appId, keyPem: readFileSync(keyPath, "utf8") });
 }
 
-const app = createApp({
-  eb: loadEb(),
-  storePath: join(serverRoot, "data", "sessions.json"),
-  redirectUrl: process.env.EB_REDIRECT_URL?.trim() || `http://localhost:${PORT}/api/callback`,
-});
+const dataDir = join(serverRoot, "data");
+const redirectUrl = process.env.EB_REDIRECT_URL?.trim() || `http://localhost:${PORT}/api/callback`;
+const app = createApp({ eb: loadEb(), storePath: join(dataDir, "sessions.json"), redirectUrl });
+
+// Productie vereist https: dan ontvangt een kleine https-ingang de terugkeer van de bank.
+const httpsPort = callbackPort(redirectUrl);
+if (httpsPort) startCallbackServer(httpsPort, `http://localhost:${PORT}`, dataDir).catch((e) => console.error("https-ingang starten mislukt:", e));
 
 // In productie serveert de server ook de gebouwde app.
 const webDist = resolve(serverRoot, "..", "web", "dist");
