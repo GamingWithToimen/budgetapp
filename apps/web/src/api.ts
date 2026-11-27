@@ -18,17 +18,17 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
-const post = (body?: unknown): RequestInit => ({
+const post = (body: unknown): RequestInit => ({
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: body === undefined ? undefined : JSON.stringify(body),
+  body: JSON.stringify(body),
 });
 
 export const getBanks = () => call<{ configured: boolean; banks: BankStatus[] }>("/api/banks");
 export const getAspsps = (country: "NL" | "NO") =>
   call<{ aspsps: { name: string; country: string }[] }>(`/api/aspsps?country=${country}`).then((r) => r.aspsps);
 export const disconnect = (key: string) => call<void>(`/api/banks/${encodeURIComponent(key)}`, { method: "DELETE" });
-export const sync = () => call<SyncResult>("/api/sync", post());
+export const sync = () => call<SyncResult>("/api/sync", post({}));
 
 /** Vraagt de bank-URL op en stuurt de gebruiker daarheen om in te loggen. */
 export async function connect(name: string, country: "NL" | "NO"): Promise<void> {

@@ -86,14 +86,17 @@ describe("Banken-blok", () => {
 
   test("Bank bijwerken opent 'Kies wat vast is' met gegroepeerde transacties", async () => {
     routes["GET /api/banks"] = () => json({ configured: true, banks: [RABO] });
-    routes["POST /api/sync"] = () =>
-      json({
+    routes["POST /api/sync"] = (init) => {
+      expect(init?.body).toBe("{}");
+      expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+      return json({
         transactions: [
           { date: "2026-10-09", amount: -10.99, currency: "EUR", counterparty: "Netflix", description: "", source: "bank" },
           { date: "2026-11-09", amount: -10.99, currency: "EUR", counterparty: "Netflix", description: "", source: "bank" },
         ],
         errors: [],
       });
+    };
     renderApp();
     await userEvent.click(await screen.findByText("Bank bijwerken"));
     expect(await screen.findByRole("heading", { name: "Kies wat vast is" })).toBeInTheDocument();
