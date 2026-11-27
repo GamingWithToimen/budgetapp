@@ -30,6 +30,7 @@ beforeEach(() => {
     startAuth: vi.fn(async () => "https://bank/login"),
     createSession: vi.fn(async () => ({ sessionId: "sess", accountIds: ["u1"], validUntil: "2027-05-27T12:00:00Z" })),
     transactions: vi.fn(async () => [tx("Netflix", "10.99")]),
+    deleteSession: vi.fn(async () => undefined),
   };
 });
 
@@ -108,19 +109,28 @@ describe("banken", () => {
     const res = await request(make()).delete(`/api/banks/${encodeURIComponent("NL:Rabobank")}`);
     expect(res.status).toBe(204);
     expect(saved()).toEqual([]);
+    expect(eb.deleteSession).toHaveBeenCalledWith("s");
+  });
+
+  test("ontkoppelen verwijdert lokaal ook als intrekken bij de bank mislukt", async () => {
+    writeFileSync(storePath, JSON.stringify([session({})]));
+    eb.deleteSession.mockRejectedValue(new EbError(404, "weg"));
+    const res = await request(make()).delete(`/api/banks/${encodeURIComponent("NL:Rabobank")}`);
+    expect(res.status).toBe(204);
+    expect(saved()).toEqual([]);
   });
 
   test("zonder Enable Banking-configuratie", async () => {
     const app = createApp({ eb: null, storePath, redirectUrl: "x", now: () => NOW });
     expect((await request(app).get("/api/banks")).body).toEqual({ configured: false, banks: [] });
-    expect((await request(app).post("/api/sync")).status).toBe(503);
+    expect((await request(app).post("/api/sync").set("Content-Type", "application/json").send("{}")).status).toBe(503);
   });
 });
 
 describe("sync", () => {
   test("haalt 90 dagen op en normaliseert", async () => {
     writeFileSync(storePath, JSON.stringify([session({})]));
-    const res = await request(make()).post("/api/sync");
+    const res = await request(make()).post("/api/sync").set("Content-Type", "application/json").send("{}");
     expect(eb.transactions).toHaveBeenCalledWith("acc", "2026-08-30");
     expect(res.body).toEqual({
       transactions: [{ date: "2026-11-01", amount: -10.99, currency: "EUR", counterparty: "Netflix", description: "", source: "bank" }],
@@ -133,7 +143,7 @@ describe("sync", () => {
       session({ key: "NL:Rabobank", validUntil: "2026-11-01T00:00:00Z" }),
       session({ key: "NO:SpareBank 1", name: "SpareBank 1", country: "NO", accountIds: ["sb"] }),
     ]));
-    const res = await request(make()).post("/api/sync");
+    const res = await request(make()).post("/api/sync").set("Content-Type", "application/json").send("{}");
     expect(res.body.errors).toEqual([{ bank: "NL:Rabobank", error: "expired" }]);
     expect(res.body.transactions).toHaveLength(1);
     expect(eb.transactions).toHaveBeenCalledTimes(1);
@@ -144,12 +154,33 @@ describe("sync", () => {
     eb.transactions.mockImplementation(async (id: string) => {
       throw id === "a" ? new EbError(401, "x") : new Error("netwerk");
     });
-    const res = await request(make()).post("/api/sync");
+    const res = await request(make()).post("/api/sync").set("Content-Type", "application/json").send("{}");
     expect(res.body.errors).toEqual([{ bank: "A", error: "expired" }, { bank: "B", error: "failed" }]);
   });
 });
 
 describe("beveiliging", () => {
+  test("weigert sync vanaf een andere website (Origin)", async () => {
+    const res = await request(make()).post("/api/sync").set("Origin", "https://evil.example").set("Content-Type", "application/json").send("{}");
+    expect(res.status).toBe(403);
+    expect(eb.transactions).not.toHaveBeenCalled();
+  });
+
+  test("weigert cross-site verzoek (Sec-Fetch-Site)", async () => {
+    const res = await request(make()).post("/api/sync").set("Sec-Fetch-Site", "cross-site").set("Content-Type", "application/json").send("{}");
+    expect(res.status).toBe(403);
+  });
+
+  test("weigert POST zonder JSON (formulier vanaf andere site)", async () => {
+    const res = await request(make()).post("/api/sync").set("Content-Type", "text/plain").send("x");
+    expect(res.status).toBe(415);
+  });
+
+  test("staat POST vanaf de eigen app toe", async () => {
+    const res = await request(make()).post("/api/sync").set("Origin", "http://localhost:5173").set("Sec-Fetch-Site", "same-site").set("Content-Type", "application/json").send("{}");
+    expect(res.status).toBe(200);
+  });
+
   test("weigert verzoeken met een vreemde Host-header", async () => {
     const res = await request(make()).get("/api/banks").set("Host", "evil.example:5174");
     expect(res.status).toBe(403);

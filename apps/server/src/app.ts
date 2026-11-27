@@ -28,6 +28,24 @@ export function createApp({ eb, storePath, redirectUrl, now = () => new Date() }
     if (!ALLOWED_HOSTS.has(host)) return void res.status(403).end();
     next();
   });
+  // Alleen de eigen app mag iets laten doen (geen CSRF vanaf andere websites).
+  app.use("/api", (req, res, next) => {
+    if (req.method === "GET" || req.method === "HEAD") return next();
+    const site = req.headers["sec-fetch-site"];
+    if (site && site !== "same-origin" && site !== "same-site" && site !== "none") return void res.status(403).end();
+    const origin = req.headers.origin;
+    if (origin) {
+      let host = "";
+      try {
+        host = new URL(origin).hostname;
+      } catch {
+        /* ongeldig */
+      }
+      if (!ALLOWED_HOSTS.has(host)) return void res.status(403).end();
+    }
+    if (req.method === "POST" && !req.is("application/json")) return void res.status(415).end();
+    next();
+  });
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/api/banks", (_req, res) => {
@@ -84,8 +102,18 @@ export function createApp({ eb, storePath, redirectUrl, now = () => new Date() }
     }
   });
 
-  app.delete("/api/banks/:key", (req, res) => {
-    saveSessions(storePath, loadSessions(storePath).filter((s) => s.key !== req.params.key));
+  app.delete("/api/banks/:key", async (req, res) => {
+    const all = loadSessions(storePath);
+    const gone = all.find((s) => s.key === req.params.key);
+    saveSessions(storePath, all.filter((s) => s.key !== req.params.key));
+    if (gone) {
+      try {
+        await client.deleteSession(gone.sessionId);
+      } catch (e) {
+        // Al verlopen of ingetrokken: lokaal is hij in elk geval weg.
+        console.warn("Intrekken bij de bank mislukt:", e instanceof Error ? e.message : e);
+      }
+    }
     res.status(204).end();
   });
 

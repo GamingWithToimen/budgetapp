@@ -35,6 +35,8 @@ export interface EbClient {
   startAuth(aspsp: { name: string; country: string }, redirectUrl: string, state: string, validUntil: Date): Promise<string>;
   createSession(code: string): Promise<{ sessionId: string; accountIds: string[]; validUntil: string }>;
   transactions(accountId: string, dateFrom: string): Promise<unknown[]>;
+  /** Trekt de toestemming bij de bank in. */
+  deleteSession(sessionId: string): Promise<void>;
 }
 
 export function createEbClient(opts: { appId: string; keyPem: string; fetch?: typeof fetch; base?: string }): EbClient {
@@ -54,6 +56,10 @@ export function createEbClient(opts: { appId: string; keyPem: string; fetch?: ty
       headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
+    if (res.status === 204 || init.method === "DELETE") {
+      if (!res.ok) throw new EbError(res.status, `Enable Banking ${res.status}`);
+      return undefined as T;
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       throw new EbError(res.status, `Enable Banking ${res.status}: ${text.slice(0, 200)}`);
@@ -79,6 +85,10 @@ export function createEbClient(opts: { appId: string; keyPem: string; fetch?: ty
     async createSession(code) {
       const r = await call<{ session_id: string; accounts: { uid: string }[]; access: { valid_until: string } }>("/sessions", { method: "POST", body: { code } });
       return { sessionId: r.session_id, accountIds: r.accounts.map((a) => a.uid), validUntil: r.access.valid_until };
+    },
+
+    async deleteSession(sessionId) {
+      await call<void>(`/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
     },
 
     async transactions(accountId, dateFrom) {

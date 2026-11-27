@@ -65,6 +65,15 @@ describe("EbClient", () => {
     expect(fetch.mock.calls[1]?.[0]).toBe("https://api.enablebanking.com/accounts/u%201/transactions?date_from=2026-09-01&continuation_key=next");
   });
 
+  test("deleteSession roept DELETE /sessions/{id} aan", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 200 }));
+    const eb = createEbClient({ appId: "a", keyPem: pem, fetch });
+    await eb.deleteSession("sess 1");
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.enablebanking.com/sessions/sess%201");
+    expect(init.method).toBe("DELETE");
+  });
+
   test("http-fout wordt EbError met status", async () => {
     const eb = createEbClient({ appId: "a", keyPem: pem, fetch: vi.fn(async () => json({ error: "EXPIRED_SESSION" }, 401)) });
     await expect(eb.transactions("u", "2026-09-01")).rejects.toMatchObject({ status: 401 });
