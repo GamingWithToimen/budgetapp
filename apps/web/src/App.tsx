@@ -159,7 +159,7 @@ export default function App() {
             {notice}
           </p>
         )}
-        {content}
+        {view.view === "form" || view.view === "choose" ? <div className="narrow">{content}</div> : content}
       </main>
       <Nav current={navCurrent} onGo={onNav} />
     </>

@@ -81,17 +81,19 @@ export function Banks({ onSynced, onMessage }: Props) {
           {state.banks.map((b) => {
             const expired = new Date(b.validUntil).getTime() <= Date.now();
             return (
-              <div key={b.key} className="row" style={{ borderRadius: 12, padding: 12, flexWrap: "wrap" }}>
+              <div key={b.key} className="row bank">
                 <span className="n">
                   {b.name}
                   <small className={expired ? "warn" : undefined}>{expired ? t.banks.expired : t.banks.validUntil(date(b.validUntil))}</small>
                 </span>
-                <button disabled={busy} onClick={() => connect(b.name, b.country)}>
-                  {t.banks.reconnect}
-                </button>
-                <button disabled={busy} className="danger" onClick={() => remove(b)}>
-                  {t.banks.disconnect}
-                </button>
+                <div className="two">
+                  <button disabled={busy} onClick={() => connect(b.name, b.country)}>
+                    {t.banks.reconnect}
+                  </button>
+                  <button disabled={busy} className="danger" onClick={() => remove(b)}>
+                    {t.banks.disconnect}
+                  </button>
+                </div>
               </div>
             );
           })}
