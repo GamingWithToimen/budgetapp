@@ -4,6 +4,7 @@ import express, { type Express } from "express";
 import { MAX_CONSENT_DAYS, SYNC_DAYS } from "./config";
 import { EbError, type EbClient } from "./eb";
 import { normalizeTx } from "./normalize";
+import { createRateSource, type RateSource } from "./rate";
 import { loadSessions, saveSessions, type Session } from "./store";
 
 export interface AppDeps {
@@ -12,13 +13,15 @@ export interface AppDeps {
   storePath: string;
   redirectUrl: string;
   now?: () => Date;
+  /** Bron van de NOK→EUR-koers; standaard de ECB. */
+  rate?: RateSource;
 }
 
 const DAY = 86_400_000;
 const STATE_TTL = 15 * 60_000;
 const ALLOWED_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-export function createApp({ eb, storePath, redirectUrl, now = () => new Date() }: AppDeps): Express {
+export function createApp({ eb, storePath, redirectUrl, now = () => new Date(), rate = createRateSource() }: AppDeps): Express {
   const app = express();
   const pending = new Map<string, { name: string; country: string; at: number }>();
 
@@ -51,6 +54,16 @@ export function createApp({ eb, storePath, redirectUrl, now = () => new Date() }
   app.get("/api/banks", (_req, res) => {
     const banks = loadSessions(storePath).map(({ key, name, country, validUntil, accountIds }) => ({ key, name, country, validUntil, accounts: accountIds.length }));
     res.json({ configured: eb !== null, banks: eb ? banks : [] });
+  });
+
+  // Dagkoers NOK→EUR van de ECB; werkt ook zonder bankkoppeling.
+  app.get("/api/rate", async (_req, res) => {
+    try {
+      res.json({ ...(await rate.get()), source: "ECB" });
+    } catch (e) {
+      console.error("Koers ophalen mislukt:", e instanceof Error ? e.message : e);
+      res.status(502).json({ error: "rate-unavailable" });
+    }
   });
 
   // Alles hieronder heeft Enable Banking nodig.

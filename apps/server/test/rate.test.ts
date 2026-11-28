@@ -36,7 +36,7 @@ describe("createRateSource", () => {
     t = 5 * 3_600_000;
     await source.get();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0]?.[0]).toBe("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml");
+    expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml");
     t = 7 * 3_600_000;
     await source.get();
     expect(fetch).toHaveBeenCalledTimes(2);
