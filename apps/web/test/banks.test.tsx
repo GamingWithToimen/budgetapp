@@ -135,57 +135,48 @@ describe("Banken-blok", () => {
   });
 });
 
-describe("NOK-koers", () => {
-  test("'0,085' wordt opgeslagen als 0.085", async () => {
+describe("NOK-koers (automatisch van de ECB)", () => {
+  const ecb = () => json({ nokEur: 0.085, date: "2026-11-27", source: "ECB" });
+  const norm = (s: string | null | undefined) => (s ?? "").replace(/\s/g, " ");
+
+  test("er is geen invulveld meer voor de koers", async () => {
+    routes["GET /api/rate"] = ecb;
     renderApp();
-    const input = screen.getByLabelText("Koers: 1 NOK in euro");
-    await userEvent.type(input, "0,085");
-    await userEvent.tab();
-    expect(localStorage.getItem("budget-nok-eur")).toBe("0.085");
+    await screen.findByText(/ECB-koers van 27-11-2026/);
+    expect(screen.queryByLabelText(/Koers: 1 NOK in euro/)).not.toBeInTheDocument();
   });
 
-  test("totaal verandert al tijdens het typen", async () => {
+  test("koers wordt opgehaald, opgeslagen en telt mee in het totaal", async () => {
+    routes["GET /api/rate"] = ecb;
     localStorage.setItem("maandbudget-v2", JSON.stringify([
       { type: "income", name: "Loon", amount: 100, currency: "EUR" },
       { type: "cost", name: "Telefoon", amount: 1000, currency: "NOK" },
     ]));
     renderApp();
-    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,05");
-    expect(document.getElementById("left")?.textContent?.replace(/\s/g, " ")).toBe("€ 50,00");
-    expect(localStorage.getItem("budget-nok-eur")).toBe("0.05");
-  });
-
-  test("geen foutmelding halverwege het typen", async () => {
-    renderApp();
-    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,");
-    expect(screen.queryByText("Vul een geldige koers in, bijvoorbeeld 0,085.")).not.toBeInTheDocument();
+    await waitFor(() => expect(norm(document.getElementById("left")?.textContent)).toBe("€ 15,00"));
+    expect(localStorage.getItem("budget-nok-eur")).toBe("0.085");
+    expect(norm(screen.getByText(/ECB-koers van 27-11-2026/).textContent)).toBe("ECB-koers van 27-11-2026: 1 NOK = € 0,0850");
   });
 
   test("omrekenen: 1000 kronen laat het bedrag in euro zien", async () => {
+    routes["GET /api/rate"] = ecb;
     renderApp();
-    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,085");
-    await userEvent.type(screen.getByLabelText("Omrekenen: bedrag in NOK"), "1000");
-    expect(screen.getByTestId("nok-result").textContent?.replace(/\s/g, " ")).toBe("NOK 1.000,00 = € 85,00");
-  });
-
-  test("omrekenen werkt mee als de koers verandert", async () => {
-    renderApp();
-    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,1");
+    await screen.findByText(/ECB-koers van/);
     await userEvent.type(screen.getByLabelText("Omrekenen: bedrag in NOK"), "1.000,50");
-    expect(screen.getByTestId("nok-result")).toHaveTextContent("€ 100,05");
+    expect(norm(screen.getByTestId("nok-result").textContent)).toBe("NOK 1.000,50 = € 85,04");
   });
 
-  test("omrekenen zonder koers vraagt eerst om een koers", async () => {
+  test("ophalen mislukt: laatst bekende koers wordt gebruikt", async () => {
+    localStorage.setItem("budget-nok-eur", "0.1");
     renderApp();
     await userEvent.type(screen.getByLabelText("Omrekenen: bedrag in NOK"), "1000");
-    expect(screen.getByTestId("nok-result")).toHaveTextContent("Vul eerst de koers in.");
+    expect(screen.getByTestId("nok-result")).toHaveTextContent("€ 100,00");
+    expect(await screen.findByText("Laatst bekende koers: 1 NOK = € 0,1000")).toBeInTheDocument();
   });
 
-  test("ongeldige koers geeft foutmelding en slaat niets op", async () => {
+  test("ophalen mislukt en geen koers bekend: duidelijke melding", async () => {
     renderApp();
-    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "abc");
-    await userEvent.tab();
-    expect(screen.getByText("Vul een geldige koers in, bijvoorbeeld 0,085.")).toBeInTheDocument();
-    expect(localStorage.getItem("budget-nok-eur")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Omrekenen: bedrag in NOK"), "1000");
+    expect(screen.getByTestId("nok-result")).toHaveTextContent("De koers kon niet worden opgehaald.");
   });
 });

@@ -36,7 +36,7 @@ describe("Overzicht", () => {
   test("NOK zonder koers geeft waarschuwing", () => {
     seed([item({ currency: "NOK", amount: 199 })]);
     renderApp();
-    expect(screen.getByText(/1 regel in NOK telt niet mee/)).toBeInTheDocument();
+    expect(screen.getByText(/1 regel in NOK telt niet mee/)).toHaveTextContent("De koers kon niet worden opgehaald.");
   });
 
   test("afschrijvingen gesorteerd op dag, zonder dag achteraan", () => {
