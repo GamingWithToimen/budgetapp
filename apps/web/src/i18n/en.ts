@@ -21,6 +21,8 @@ export const en = {
   language: "Language",
   nokRate: "Rate: 1 NOK in euro",
   nokRateError: "Enter a valid rate, for example 0.085.",
+  convertLabel: "Convert: amount in NOK",
+  convertNeedRate: "Enter the rate first.",
   perMonthTap: (amount: string) => `${amount} per month. Tap a line to change it.`,
   addRow: "Add line",
   editTitle: "Edit",

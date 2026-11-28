@@ -21,6 +21,8 @@ export const nb = {
   language: "Språk",
   nokRate: "Kurs: 1 NOK i euro",
   nokRateError: "Fyll inn en gyldig kurs, for eksempel 0,085.",
+  convertLabel: "Regn om: beløp i NOK",
+  convertNeedRate: "Fyll inn kursen først.",
   perMonthTap: (amount: string) => `${amount} per måned. Trykk på en linje for å endre.`,
   addRow: "Legg til linje",
   editTitle: "Endre",

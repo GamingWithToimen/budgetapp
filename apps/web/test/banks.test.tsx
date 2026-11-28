@@ -161,6 +161,26 @@ describe("NOK-koers", () => {
     expect(screen.queryByText("Vul een geldige koers in, bijvoorbeeld 0,085.")).not.toBeInTheDocument();
   });
 
+  test("omrekenen: 1000 kronen laat het bedrag in euro zien", async () => {
+    renderApp();
+    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,085");
+    await userEvent.type(screen.getByLabelText("Omrekenen: bedrag in NOK"), "1000");
+    expect(screen.getByTestId("nok-result").textContent?.replace(/\s/g, " ")).toBe("NOK 1.000,00 = € 85,00");
+  });
+
+  test("omrekenen werkt mee als de koers verandert", async () => {
+    renderApp();
+    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,1");
+    await userEvent.type(screen.getByLabelText("Omrekenen: bedrag in NOK"), "1.000,50");
+    expect(screen.getByTestId("nok-result")).toHaveTextContent("€ 100,05");
+  });
+
+  test("omrekenen zonder koers vraagt eerst om een koers", async () => {
+    renderApp();
+    await userEvent.type(screen.getByLabelText("Omrekenen: bedrag in NOK"), "1000");
+    expect(screen.getByTestId("nok-result")).toHaveTextContent("Vul eerst de koers in.");
+  });
+
   test("ongeldige koers geeft foutmelding en slaat niets op", async () => {
     renderApp();
     await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "abc");

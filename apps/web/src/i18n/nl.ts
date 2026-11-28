@@ -19,6 +19,8 @@ export const nl = {
   language: "Taal",
   nokRate: "Koers: 1 NOK in euro",
   nokRateError: "Vul een geldige koers in, bijvoorbeeld 0,085.",
+  convertLabel: "Omrekenen: bedrag in NOK",
+  convertNeedRate: "Vul eerst de koers in.",
   perMonthTap: (amount: string) => `${amount} per maand. Tik op een regel om te wijzigen.`,
   addRow: "Regel toevoegen",
   editTitle: "Wijzigen",
