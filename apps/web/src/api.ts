@@ -28,6 +28,7 @@ export const getBanks = () => call<{ configured: boolean; banks: BankStatus[] }>
 export const getAspsps = (country: "NL" | "NO") =>
   call<{ aspsps: { name: string; country: string }[] }>(`/api/aspsps?country=${country}`).then((r) => r.aspsps);
 export const disconnect = (key: string) => call<void>(`/api/banks/${encodeURIComponent(key)}`, { method: "DELETE" });
+export const getRate = () => call<{ nokEur: number; date: string; source: "ECB" }>("/api/rate");
 export const sync = () => call<SyncResult>("/api/sync", post({}));
 
 /** Vraagt de bank-URL op en stuurt de gebruiker daarheen om in te loggen. */

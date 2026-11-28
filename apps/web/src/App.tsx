@@ -2,7 +2,8 @@ import { applyPicks, csvToTransactions, decodeCsv, groupRecurring, type Candidat
 import { useEffect, useState } from "react";
 import { Banks } from "./components/Banks";
 import { Nav, type NavKey } from "./components/Nav";
-import { NokRate } from "./components/NokRate";
+import { Converter } from "./components/Converter";
+import { getRate } from "./api";
 import { useI18n } from "./i18n";
 import { downloadBackup, readBackup } from "./backup";
 import { useBudget } from "./store";
@@ -23,6 +24,7 @@ export default function App() {
   const { items, setItems, nokEur, setNokEur } = budget;
   const [view, setView] = useState<View>({ view: "home" });
   const [flash, setFlash] = useState<string | null>(null);
+  const [rateDate, setRateDate] = useState<string | null>(null);
 
   // Een melding hoort bij één scherm, net als in de oorspronkelijke app.
   const go = (v: View, message: string | null = null) => {
@@ -33,6 +35,17 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [view]);
+
+  // Dagkoers NOK→EUR van de ECB ophalen; lukt dat niet, dan blijft de laatst bekende koers staan.
+  useEffect(() => {
+    getRate().then(
+      (r) => {
+        setNokEur(r.nokEur);
+        setRateDate(r.date);
+      },
+      () => {},
+    );
+  }, [setNokEur]);
 
   // Terug van de bank: melding tonen en de URL opschonen.
   useEffect(() => {
@@ -129,7 +142,7 @@ export default function App() {
         onBackupDownload={() => downloadBackup(items)}
         onBackupRestore={restoreBackup}
       >
-        <NokRate value={nokEur} onChange={setNokEur} />
+        <Converter rate={nokEur} date={rateDate} />
         <Banks
           onMessage={(m) => go({ view: "home" }, m)}
           onSynced={(r, message) => (r.transactions.length || !message ? chooseFrom(r.transactions, message) : go({ view: "home" }, message))}
