@@ -14,20 +14,25 @@ export function NokRate({ value, onChange }: { value: number | null; onChange(n:
   const [text, setText] = useState(value === null ? "" : String(value).replace(".", ","));
   const [err, setErr] = useState(false);
 
-  const commit = () => {
-    if (text.trim() === "") {
+  // Tijdens het typen: een geldige koers telt meteen mee; een foutmelding pas bij het verlaten van het veld.
+  const type = (next: string) => {
+    setText(next);
+    if (next.trim() === "") {
       setErr(false);
       return onChange(null);
     }
-    const n = parseRate(text);
-    setErr(Number.isNaN(n));
-    if (!Number.isNaN(n)) onChange(n);
+    const n = parseRate(next);
+    if (!Number.isNaN(n)) {
+      setErr(false);
+      onChange(n);
+    }
   };
+  const check = () => setErr(text.trim() !== "" && Number.isNaN(parseRate(text)));
 
   return (
     <label>
       {t.nokRate}
-      <input value={text} inputMode="decimal" placeholder="0,085" onChange={(e) => setText(e.target.value)} onBlur={commit} />
+      <input value={text} inputMode="decimal" placeholder="0,085" onChange={(e) => type(e.target.value)} onBlur={check} />
       {err && <span className="warn">{t.nokRateError}</span>}
     </label>
   );

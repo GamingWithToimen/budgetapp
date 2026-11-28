@@ -144,6 +144,23 @@ describe("NOK-koers", () => {
     expect(localStorage.getItem("budget-nok-eur")).toBe("0.085");
   });
 
+  test("totaal verandert al tijdens het typen", async () => {
+    localStorage.setItem("maandbudget-v2", JSON.stringify([
+      { type: "income", name: "Loon", amount: 100, currency: "EUR" },
+      { type: "cost", name: "Telefoon", amount: 1000, currency: "NOK" },
+    ]));
+    renderApp();
+    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,05");
+    expect(document.getElementById("left")?.textContent?.replace(/\s/g, " ")).toBe("€ 50,00");
+    expect(localStorage.getItem("budget-nok-eur")).toBe("0.05");
+  });
+
+  test("geen foutmelding halverwege het typen", async () => {
+    renderApp();
+    await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "0,");
+    expect(screen.queryByText("Vul een geldige koers in, bijvoorbeeld 0,085.")).not.toBeInTheDocument();
+  });
+
   test("ongeldige koers geeft foutmelding en slaat niets op", async () => {
     renderApp();
     await userEvent.type(screen.getByLabelText("Koers: 1 NOK in euro"), "abc");
