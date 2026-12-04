@@ -30,6 +30,7 @@ beforeEach(() => {
     startAuth: vi.fn(async () => "https://bank/login"),
     createSession: vi.fn(async () => ({ sessionId: "sess", accountIds: ["u1"], validUntil: "2027-05-27T12:00:00Z" })),
     transactions: vi.fn(async () => [tx("Netflix", "10.99")]),
+    balance: vi.fn(async () => ({ amount: 1234.56, currency: "EUR" })),
     deleteSession: vi.fn(async () => undefined),
   };
 });
@@ -134,6 +135,8 @@ describe("sync", () => {
     expect(eb.transactions).toHaveBeenCalledWith("acc", "2026-08-30");
     expect(res.body).toEqual({
       transactions: [{ date: "2026-11-01", amount: -10.99, currency: "EUR", counterparty: "Netflix", description: "", source: "bank" }],
+      balances: [{ bank: "NL:Rabobank", amount: 1234.56, currency: "EUR" }],
+      since: "2026-08-30",
       errors: [],
     });
   });
@@ -147,6 +150,15 @@ describe("sync", () => {
     expect(res.body.errors).toEqual([{ bank: "NL:Rabobank", error: "expired" }]);
     expect(res.body.transactions).toHaveLength(1);
     expect(eb.transactions).toHaveBeenCalledTimes(1);
+  });
+
+  test("lukt het saldo niet, dan komen de transacties toch", async () => {
+    writeFileSync(storePath, JSON.stringify([session({})]));
+    eb.balance.mockRejectedValue(new Error("netwerk"));
+    const res = await request(make()).post("/api/sync").set("Content-Type", "application/json").send("{}");
+    expect(res.body.transactions).toHaveLength(1);
+    expect(res.body.balances).toEqual([]);
+    expect(res.body.errors).toEqual([]);
   });
 
   test("401 van de bank geeft expired, andere fout geeft failed", async () => {

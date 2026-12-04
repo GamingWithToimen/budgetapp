@@ -65,6 +65,27 @@ describe("EbClient", () => {
     expect(fetch.mock.calls[1]?.[0]).toBe("https://api.enablebanking.com/accounts/u%201/transactions?date_from=2026-09-01&continuation_key=next");
   });
 
+  test("balance kiest het beschikbare saldo boven het geboekte", async () => {
+    const fetch = vi.fn(async () =>
+      json({
+        balances: [
+          { balance_type: "CLBD", balance_amount: { amount: "900.00", currency: "EUR" } },
+          { balance_type: "ITAV", balance_amount: { amount: "1234.56", currency: "EUR" } },
+        ],
+      }),
+    );
+    const eb = createEbClient({ appId: "a", keyPem: pem, fetch });
+    expect(await eb.balance("u 1")).toEqual({ amount: 1234.56, currency: "EUR" });
+    expect((fetch.mock.calls[0] as unknown[])[0]).toBe("https://api.enablebanking.com/accounts/u%201/balances");
+  });
+
+  test("balance met een onbekend soort saldo neemt het eerste; zonder saldo null", async () => {
+    const one = vi.fn(async () => json({ balances: [{ balance_type: "OTHR", balance_amount: { amount: "-5", currency: "NOK" } }] }));
+    expect(await createEbClient({ appId: "a", keyPem: pem, fetch: one }).balance("u")).toEqual({ amount: -5, currency: "NOK" });
+    const none = vi.fn(async () => json({ balances: [] }));
+    expect(await createEbClient({ appId: "a", keyPem: pem, fetch: none }).balance("u")).toBeNull();
+  });
+
   test("deleteSession roept DELETE /sessions/{id} aan", async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 200 }));
     const eb = createEbClient({ appId: "a", keyPem: pem, fetch });

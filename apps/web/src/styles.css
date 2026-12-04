@@ -29,3 +29,16 @@ main{padding:40px 32px 110px}
 .hero{padding:28px}.hero b{font-size:48px}
 }
 .row.bank{flex-direction:column;align-items:stretch;border-radius:12px;padding:12px}
+/* Tot je salaris: een rustigere kaart onder de maandtotalen, het bedrag in de accentkleur. */
+.forecast{display:flex;flex-direction:column;gap:12px}
+.forecast .hero{background:var(--card);color:var(--text)}.forecast .hero span{color:var(--muted)}.forecast .hero b{color:var(--accent)}
+.lines{background:var(--card);border-radius:16px;padding:6px 16px}
+.line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.line:first-child{border-top:0}.line b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.line small{display:block;color:var(--muted);font-size:13px}
+.line.sub{border-top:0;padding:2px 0 2px 14px;font-size:14px;color:var(--muted)}.line.sub span:last-child{white-space:nowrap}
+.forecast details{background:var(--card);border-radius:16px;padding:12px 16px}
+.forecast summary{cursor:pointer;min-height:24px}.forecast details[open] summary{margin-bottom:8px}
+label.check{flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:15px;padding:6px 0}
+label.check input{width:22px;min-height:22px;height:22px;accent-color:var(--accent)}label.check small{color:var(--muted);margin-left:auto}
+.forecast .two{align-items:center}

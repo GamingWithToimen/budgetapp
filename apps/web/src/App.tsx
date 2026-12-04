@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Banks } from "./components/Banks";
 import { Nav, type NavKey } from "./components/Nav";
 import { Converter } from "./components/Converter";
-import { getRate } from "./api";
+import { Forecast } from "./components/Forecast";
+import { getRate, sync, type SyncResult } from "./api";
 import { useI18n } from "./i18n";
 import { downloadBackup, readBackup } from "./backup";
 import { useBudget } from "./store";
@@ -67,6 +68,28 @@ export default function App() {
     else if (k === "add") go({ view: "form", item: null, from: "home", type: "cost" });
     else go({ view: "list", type: k });
   };
+
+  /** Meldingen na een sync: welke banken opnieuw gekoppeld moeten worden of mislukten. */
+  const syncMessage = (r: SyncResult) => {
+    const name = (key: string) => key.split(":").slice(1).join(":") || key;
+    const expired = r.errors.filter((e) => e.error === "expired").map((e) => name(e.bank));
+    const failed = r.errors.filter((e) => e.error === "failed").map((e) => name(e.bank));
+    return [expired.length ? t.banks.syncExpired(expired.join(", ")) : "", failed.length ? t.banks.syncFailed(failed.join(", ")) : ""].filter(Boolean).join(" ") || null;
+  };
+
+  /** "Bijwerken" in Tot je salaris: ophalen en bewaren, zonder naar "Kies wat vast is" te gaan. */
+  const refreshForecast = () =>
+    sync().then(
+      (r) => {
+        budget.saveSync(r);
+        const message = syncMessage(r);
+        if (message) go({ view: "home" }, message);
+      },
+      (e) => {
+        console.error(e);
+        go({ view: "home" }, t.banks.syncFailed(""));
+      },
+    );
 
   /** Zelfde pad voor CSV en bank: transacties → kandidaten → "Kies wat vast is". */
   const chooseFrom = (tx: Transaction[], message: string | null = null) => go({ view: "choose", candidates: groupRecurring(tx) }, message);
@@ -141,11 +164,16 @@ export default function App() {
         onImportCsv={importCsv}
         onBackupDownload={() => downloadBackup(items)}
         onBackupRestore={restoreBackup}
+        forecast={<Forecast items={items} nokEur={nokEur} snapshot={budget.snapshot} own={budget.own} setOwn={budget.setOwn} onSync={refreshForecast} />}
       >
         <Converter rate={nokEur} date={rateDate} />
         <Banks
           onMessage={(m) => go({ view: "home" }, m)}
-          onSynced={(r, message) => (r.transactions.length || !message ? chooseFrom(r.transactions, message) : go({ view: "home" }, message))}
+          onSynced={(r, message) => {
+            budget.saveSync(r);
+            if (r.transactions.length || !message) chooseFrom(r.transactions, message);
+            else go({ view: "home" }, message);
+          }}
         />
       </Home>
     );

@@ -14,9 +14,11 @@ interface Props {
   onBackupRestore?(file: File): void;
   /** Extra blokken onder Gegevens (koers, banken). */
   children?: ReactNode;
+  /** "Tot je salaris", onder de maandtotalen. */
+  forecast?: ReactNode;
 }
 
-export function Home({ items, nokEur, onList, onEdit, onImportCsv, onBackupDownload, onBackupRestore, children }: Props) {
+export function Home({ items, nokEur, onList, onEdit, onImportCsv, onBackupDownload, onBackupRestore, children, forecast }: Props) {
   const { t, money } = useI18n();
   const csvInput = useRef<HTMLInputElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
@@ -54,6 +56,7 @@ export function Home({ items, nokEur, onList, onEdit, onImportCsv, onBackupDownl
         </div>
         {missing > 0 && <p className="warn">{t.missing(missing)}</p>}
         {skippedNok > 0 && <p className="warn">{t.nokSkipped(skippedNok)}</p>}
+        {forecast}
         <h2>{t.byDate}</h2>
         {byDay(items, "cost").map((i) => (
           <Row key={i.id} item={i} onClick={() => onEdit(i)} />

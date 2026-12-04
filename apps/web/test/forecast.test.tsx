@@ -1,0 +1,110 @@
+import type { Item, Transaction } from "@budget/core";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import App from "../src/App";
+import { I18nProvider } from "../src/i18n";
+import { SNAPSHOT_KEY } from "../src/store";
+
+const renderApp = () => render(<I18nProvider><App /></I18nProvider>);
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+const tx = (date: string, amount: number, counterparty: string): Transaction => ({ date, amount, currency: "EUR", counterparty, description: "", source: "bank" });
+
+const RABO = { key: "NL:Rabobank", name: "Rabobank", country: "NL", validUntil: "2027-05-27T12:00:00Z", accounts: 1 };
+const TX = [
+  tx("2026-09-20", 2749, "InnovaWare"),
+  tx("2026-10-18", 2449, "InnovaWare"),
+  tx("2026-11-19", 2772, "InnovaWare"),
+  tx("2026-09-10", -100, "Jumbo"),
+  tx("2026-10-10", -300, "Jumbo"),
+  tx("2026-11-10", -200, "Jumbo"),
+  tx("2026-11-12", -600, "TIJME LUCCA VERVOORT"),
+];
+const SYNC = { transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", errors: [] };
+const ITEMS: Item[] = [{ id: "a", type: "cost", name: "ASR", amount: 166, day: 15, freq: "m", cat: "Verzekering", currency: "EUR" }];
+
+let routes: Record<string, (init?: RequestInit) => Response>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-04T12:00:00+01:00"));
+  routes = {
+    "GET /api/banks": () => json({ configured: true, banks: [RABO] }),
+    "GET /api/rate": () => json({ nokEur: 0.08, date: "2026-12-04", source: "ECB" }),
+    "POST /api/sync": () => json(SYNC),
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const route = routes[`${init?.method ?? "GET"} ${url}`];
+      if (!route) throw new TypeError("geen route: " + url);
+      return route(init);
+    }),
+  );
+  localStorage.setItem("maandbudget-v2", JSON.stringify(ITEMS));
+});
+afterEach(() => vi.useRealTimers());
+
+const block = async () => (await screen.findByRole("heading", { name: "Tot je salaris" })).closest("section") as HTMLElement;
+
+describe("Tot je salaris", () => {
+  test("ophalen bij de bank: saldo min vaste lasten min de schatting uit eerdere maanden", async () => {
+    renderApp();
+    const b = await block();
+    expect(within(b).getByText(/Haal je saldo en transacties op/)).toBeInTheDocument();
+
+    await userEvent.click(within(b).getByRole("button", { name: "Ophalen" }));
+
+    // 1200 − ASR 166 − gemiddeld (100 + 300 + 200 + 600) / 3 = 400
+    await waitFor(() => expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00"));
+    expect(norm(within(b).getByText(/Over tot/).textContent)).toBe("Over tot vrijdag 18 december");
+    expect(norm(within(b).getByText("Saldo nu").parentElement?.textContent)).toContain("€ 1.200,00");
+    expect(within(b).getByText(/ASR/)).toBeInTheDocument();
+    expect(within(b).getByText(/gemiddelde van dezelfde dagen in 3 eerdere maanden/)).toBeInTheDocument();
+    expect(within(b).getByText(/Salaris van InnovaWare verwacht op vrijdag 18 december/)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(SNAPSHOT_KEY) ?? "null")).toMatchObject({ since: "2026-09-05", balances: [{ amount: 1200 }] });
+  });
+
+  test("een overboeking naar de eigen rekening uitvinken telt niet meer als uitgave en blijft bewaard", async () => {
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
+    renderApp();
+    const b = await block();
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00");
+
+    await userEvent.click(within(b).getByText("Eigen rekeningen niet meetellen"));
+    await userEvent.click(within(b).getByRole("checkbox", { name: /TIJME LUCCA VERVOORT/ }));
+
+    // 1200 − 166 − (100 + 300 + 200) / 3 = 834
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 834,00");
+    expect(JSON.parse(localStorage.getItem("budget-own-accounts") ?? "[]")).toEqual(["tijme lucca vervoort"]);
+  });
+
+  test("sparen telt nooit mee en staat niet in het lijstje", async () => {
+    const withSavings = [...TX, tx("2026-11-11", -1000, "Vrij Spaargeld")];
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: withSavings, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
+    renderApp();
+    const b = await block();
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00");
+    await userEvent.click(within(b).getByText("Eigen rekeningen niet meetellen"));
+    expect(within(b).queryByRole("checkbox", { name: /Spaargeld/ })).not.toBeInTheDocument();
+  });
+
+  test("bijwerken haalt opnieuw op; een fout bij de bank wordt gemeld", async () => {
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
+    routes["POST /api/sync"] = () => json({ ...SYNC, transactions: [], balances: [], errors: [{ bank: "NL:Rabobank", error: "expired" }] });
+    renderApp();
+    const b = await block();
+    await userEvent.click(within(b).getByRole("button", { name: "Bijwerken" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Opnieuw koppelen nodig bij: Rabobank.");
+    // De vorige gegevens blijven staan als de bank niets gaf.
+    expect(norm(within(await block()).getByTestId("left").textContent)).toBe("€ 634,00");
+  });
+
+  test("zonder bankkoppeling en zonder gegevens geen blok", async () => {
+    routes["GET /api/banks"] = () => json({ configured: true, banks: [] });
+    renderApp();
+    await screen.findByText("Nog geen bank gekoppeld.");
+    expect(screen.queryByRole("heading", { name: "Tot je salaris" })).not.toBeInTheDocument();
+  });
+});

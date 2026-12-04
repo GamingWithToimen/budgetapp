@@ -7,8 +7,16 @@ export interface BankStatus {
   validUntil: string;
   accounts: number;
 }
+export interface Balance {
+  bank: string;
+  amount: number;
+  currency: string;
+}
 export interface SyncResult {
   transactions: Transaction[];
+  balances: Balance[];
+  /** De eerste dag die de transacties dekken. */
+  since: string;
   errors: { bank: string; error: "expired" | "failed" }[];
 }
 

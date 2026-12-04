@@ -35,9 +35,14 @@ export interface EbClient {
   startAuth(aspsp: { name: string; country: string }, redirectUrl: string, state: string, validUntil: Date): Promise<string>;
   createSession(code: string): Promise<{ sessionId: string; accountIds: string[]; validUntil: string }>;
   transactions(accountId: string, dateFrom: string): Promise<unknown[]>;
+  /** Saldo nu: het beschikbare saldo als de bank dat geeft, anders het geboekte. Null zonder saldo. */
+  balance(accountId: string): Promise<{ amount: number; currency: string } | null>;
   /** Trekt de toestemming bij de bank in. */
   deleteSession(sessionId: string): Promise<void>;
 }
+
+/** Voorkeur van soorten saldo (ISO 20022): beschikbaar en verwacht vóór geboekt. */
+const BALANCE_ORDER = ["ITAV", "CLAV", "XPCD", "ITBD", "CLBD"];
 
 export function createEbClient(opts: { appId: string; keyPem: string; fetch?: typeof fetch; base?: string }): EbClient {
   const doFetch = opts.fetch ?? fetch;
@@ -89,6 +94,16 @@ export function createEbClient(opts: { appId: string; keyPem: string; fetch?: ty
 
     async deleteSession(sessionId) {
       await call<void>(`/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    },
+
+    async balance(accountId) {
+      const r = await call<{ balances?: { balance_type?: string; balance_amount?: { amount?: string; currency?: string } }[] }>(
+        `/accounts/${encodeURIComponent(accountId)}/balances`,
+      );
+      const list = (r.balances ?? []).filter((b) => Number.isFinite(Number(b.balance_amount?.amount)) && b.balance_amount?.currency);
+      const rank = (t?: string) => (BALANCE_ORDER.indexOf(t ?? "") + BALANCE_ORDER.length + 1) % (BALANCE_ORDER.length + 1);
+      const best = [...list].sort((a, b) => rank(a.balance_type) - rank(b.balance_type))[0];
+      return best ? { amount: Number(best.balance_amount!.amount), currency: best.balance_amount!.currency! } : null;
     },
 
     async transactions(accountId, dateFrom) {
