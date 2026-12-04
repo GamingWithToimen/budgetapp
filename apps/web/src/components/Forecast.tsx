@@ -10,9 +10,9 @@ interface Props {
   snapshot: Snapshot | null;
   own: string[];
   setOwn(next: string[]): void;
-  /** Afgestreepte afschrijvingen (txId) die niet meetellen. */
-  ignored: string[];
-  setIgnored(next: string[]): void;
+  /** Aan- of uitgevinkte afschrijvingen per txId. */
+  picked: Record<string, boolean>;
+  setPicked(next: Record<string, boolean>): void;
   /** Haalt bij de bank op en bewaart; meldingen lopen via de app. */
   onSync(): Promise<void>;
 }
@@ -24,7 +24,7 @@ const todayIso = () => {
 };
 
 /** "Tot je salaris" (docs/superpowers/specs/2026-12-04-tot-salaris-design.md). */
-export function Forecast({ items, nokEur, snapshot, own, setOwn, ignored, setIgnored, onSync }: Props) {
+export function Forecast({ items, nokEur, snapshot, own, setOwn, picked, setPicked, onSync }: Props) {
   const { t, money, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [hasBank, setHasBank] = useState(false);
@@ -51,9 +51,9 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, ignored, setIgn
   const f = useMemo(
     () =>
       snapshot
-        ? forecastToPayday({ transactions: snapshot.transactions, since: snapshot.since, balance, items, nokEur, today: todayIso(), excluded: new Set(own), ignored: new Set(ignored) })
+        ? forecastToPayday({ transactions: snapshot.transactions, since: snapshot.since, balance, items, nokEur, today: todayIso(), excluded: new Set(own), picked: new Map(Object.entries(picked)) })
         : null,
-    [snapshot, balance, items, nokEur, own, ignored],
+    [snapshot, balance, items, nokEur, own, picked],
   );
   const candidates = useMemo(() => (snapshot ? spendingCounterparties(snapshot.transactions) : []), [snapshot]);
 
@@ -65,7 +65,7 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, ignored, setIgn
   };
   const longDate = (iso: string) => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
   const shortDate = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
-  const toggleTx = (id: string) => setIgnored(ignored.includes(id) ? ignored.filter((x) => x !== id) : [...ignored, id]);
+  const toggleTx = (id: string, counted: boolean) => setPicked({ ...picked, [id]: !counted });
   const toggle = (name: string) => {
     const k = name.trim().toLowerCase();
     setOwn(own.includes(k) ? own.filter((x) => x !== k) : [...own, k]);
@@ -135,7 +135,7 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, ignored, setIgn
                   {m.items.length === 0 && <p className="muted">{t.forecast.nothing}</p>}
                   {m.items.map((x, n) => (
                     <label key={`${x.id}#${n}`} className={x.counted ? "check" : "check off"}>
-                      <input type="checkbox" checked={x.counted} onChange={() => toggleTx(x.id)} />
+                      <input type="checkbox" checked={x.counted} onChange={() => toggleTx(x.id, x.counted)} />
                       <span>
                         {shortDate(x.date)} {x.name}
                       </span>
@@ -145,13 +145,8 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, ignored, setIgn
                 </div>
               ))}
               {f.months > 0 && (
-                <p className="sum" data-testid="average">
-                  {t.forecast.average(
-                    f.variableMonths.map((m) => money(m.total)).join(" + "),
-                    money(f.variableMonths.reduce((s, m) => s + m.total, 0)),
-                    f.months,
-                    money(f.variable),
-                  )}
+                <p className="sum" data-testid="sum">
+                  {t.forecast.sum(f.variableMonths.map((m) => money(m.total)).join(" + "), money(f.variable))}
                 </p>
               )}
             </details>

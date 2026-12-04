@@ -56,12 +56,12 @@ describe("Tot je salaris", () => {
 
     await userEvent.click(within(b).getByRole("button", { name: "Ophalen" }));
 
-    // 1200 − ASR 166 − gemiddeld (100 + 300 + 200 + 600) / 3 = 400
-    await waitFor(() => expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00"));
+    // 1200 − ASR 166 − aangevinkt (standaard vorige maand: Jumbo 200 + overboeking 600) = 234
+    await waitFor(() => expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 234,00"));
     expect(norm(within(b).getByText(/Over tot/).textContent)).toBe("Over tot vrijdag 18 december");
     expect(norm(within(b).getByText("Saldo nu").parentElement?.textContent)).toContain("€ 1.200,00");
     expect(within(b).getByText(/ASR/)).toBeInTheDocument();
-    expect(within(b).getByText(/gemiddelde van dezelfde dagen in 3 eerdere maanden/)).toBeInTheDocument();
+    expect(within(b).getByText(/wat je aanvinkt; standaard dezelfde dagen vorige maand/)).toBeInTheDocument();
     expect(within(b).getByText(/Salaris van InnovaWare verwacht op vrijdag 18 december/)).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(SNAPSHOT_KEY) ?? "null")).toMatchObject({ since: "2026-09-05", balances: [{ amount: 1200 }] });
   });
@@ -70,12 +70,12 @@ describe("Tot je salaris", () => {
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
     renderApp();
     const b = await block();
-    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00");
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 234,00");
 
     await userEvent.click(within(b).getByText("Eigen rekeningen niet meetellen"));
     await userEvent.click(within(b).getByRole("checkbox", { name: /^TIJME LUCCA VERVOORT/ }));
 
-    // 1200 − 166 − (100 + 300 + 200) / 3 = 834
+    // 1200 − 166 − Jumbo 200 = 834
     expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 834,00");
     expect(JSON.parse(localStorage.getItem("budget-own-accounts") ?? "[]")).toEqual(["tijme lucca vervoort"]);
   });
@@ -85,7 +85,7 @@ describe("Tot je salaris", () => {
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: withSavings, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
     renderApp();
     const b = await block();
-    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00");
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 234,00");
     await userEvent.click(within(b).getByText("Eigen rekeningen niet meetellen"));
     expect(within(b).queryByRole("checkbox", { name: /Spaargeld/ })).not.toBeInTheDocument();
   });
@@ -98,7 +98,7 @@ describe("Tot je salaris", () => {
     await userEvent.click(within(b).getByRole("button", { name: "Bijwerken" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Opnieuw koppelen nodig bij: Rabobank.");
     // De vorige gegevens blijven staan als de bank niets gaf.
-    expect(norm(within(await block()).getByTestId("left").textContent)).toBe("€ 634,00");
+    expect(norm(within(await block()).getByTestId("left").textContent)).toBe("€ 234,00");
   });
 
   test("een last per week toont 'per week' in plaats van een dag", async () => {
@@ -110,7 +110,7 @@ describe("Tot je salaris", () => {
     expect(norm(line.textContent)).toBe("Basic-Fit · per week, 1× tot je salaris− € 10,00");
   });
 
-  test("overige uitgaven klappen open; afstrepen telt direct door en blijft bewaard", async () => {
+  test("overige uitgaven klappen open; telt precies wat aangevinkt is en blijft bewaard", async () => {
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
     renderApp();
     const b = await block();
@@ -125,11 +125,18 @@ describe("Tot je salaris", () => {
     await userEvent.click(transfer);
 
     expect(norm(within(details).getByText("5 nov – 17 nov").parentElement?.textContent)).toBe("5 nov – 17 nov€ 200,00");
-    // De som is zichtbaar: wat aangevinkt is, gedeeld door het aantal maanden.
-    expect(norm(within(details).getByTestId("average").textContent)).toBe("€ 200,00 + € 300,00 + € 100,00 = € 600,00 ÷ 3 maanden = € 200,00 gemiddeld");
-    // 1200 − 166 − (100 + 300 + 200) / 3
     expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 834,00");
-    expect(JSON.parse(localStorage.getItem("budget-ignored-tx") ?? "[]")).toEqual(["2026-11-12|-600|TIJME LUCCA VERVOORT"]);
+
+    // Een afschrijving uit oktober aanvinken telt er helemaal bij.
+    const october = within(details).getByRole("checkbox", { name: /10 okt Jumbo/ });
+    expect(october).not.toBeChecked();
+    await userEvent.click(october);
+    expect(norm(within(details).getByTestId("sum").textContent)).toBe("Aangevinkt: € 200,00 + € 300,00 + € 0,00 = € 500,00");
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 534,00");
+    expect(JSON.parse(localStorage.getItem("budget-picked-tx") ?? "{}")).toEqual({
+      "2026-11-12|-600|TIJME LUCCA VERVOORT": false,
+      "2026-10-10|-300|Jumbo": true,
+    });
   });
 
   test("tanken om de 2 weken zit al in de schatting en telt niet dubbel", async () => {
@@ -137,7 +144,7 @@ describe("Tot je salaris", () => {
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
     renderApp();
     const b = await block();
-    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00");
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 234,00");
     expect(within(b).getByText(/Tanken zit al in de schatting/)).toBeInTheDocument();
   });
 

@@ -81,7 +81,7 @@ describe("forecastToPayday", () => {
   const run = (excluded: string[] = ["tijme lucca vervoort"]) =>
     forecastToPayday({ transactions: history, since, balance: 1200, items, nokEur: null, today, excluded: new Set(excluded) });
 
-  test("saldo min vaste lasten nog te gaan min het gemiddelde van dezelfde dagen in eerdere maanden", () => {
+  test("saldo min vaste lasten nog te gaan min wat aangevinkt is (standaard: dezelfde dagen vorige maand)", () => {
     const f = run();
     expect(f.payday?.date).toBe("2026-12-18");
     expect(f.period).toEqual({ from: "2026-12-05", to: "2026-12-17" });
@@ -92,7 +92,7 @@ describe("forecastToPayday", () => {
     ]);
     expect(f.fixed[1]).toEqual({ name: "Sportschool", day: null, every: 1, times: 1, amount: 10 });
     expect(f.fixedTotal).toBe(176);
-    // Jumbo 100, 300, 200 → gemiddeld 200; sparen, eigen rekening en ASR tellen niet
+    // Standaard telt alleen de laatste maand: Jumbo 200; sparen, eigen rekening en ASR tellen niet
     expect(f.months).toBe(3);
     expect(f.variable).toBe(200);
     expect(f.left).toBe(1200 - 176 - 200);
@@ -114,25 +114,31 @@ describe("forecastToPayday", () => {
     expect(f.fixed).toEqual([{ name: "Kapper", day: null, every: 2, times: 1, amount: 30 }]);
   });
 
-  test("de schatting is uit te klappen: per eerdere maand elke afschrijving", () => {
+  test("de schatting is uit te klappen: per eerdere maand elke afschrijving, alleen de laatste maand aangevinkt", () => {
     const f = run();
     expect(f.variableMonths.map((m) => [m.from, m.to, m.total])).toEqual([
       ["2026-11-05", "2026-11-17", 200],
-      ["2026-10-05", "2026-10-17", 300],
-      ["2026-09-05", "2026-09-17", 100],
+      ["2026-10-05", "2026-10-17", 0],
+      ["2026-09-05", "2026-09-17", 0],
     ]);
     expect(f.variableMonths[0]!.items).toEqual([{ id: txId(tx("2026-11-10", -200, "Jumbo")), date: "2026-11-10", name: "Jumbo", amount: 200, counted: true }]);
+    expect(f.variableMonths[1]!.items).toEqual([{ id: txId(tx("2026-10-10", -300, "Jumbo")), date: "2026-10-10", name: "Jumbo", amount: 300, counted: false }]);
   });
 
-  test("een afgestreepte afschrijving telt niet mee, maar blijft zichtbaar", () => {
-    const ignored = new Set([txId(tx("2026-10-10", -300, "Jumbo"))]);
-    const f = forecastToPayday({ transactions: history, since, balance: 1200, items, nokEur: null, today, excluded: new Set(["tijme lucca vervoort"]), ignored });
-    expect(f.variable).toBe(100);
-    expect(f.variableMonths[1]).toMatchObject({ total: 0, items: [{ name: "Jumbo", counted: false }] });
+  test("telt precies wat aangevinkt is: uit de laatste maand uit, uit een oudere maand aan", () => {
+    const picked = new Map([
+      [txId(tx("2026-11-10", -200, "Jumbo")), false],
+      [txId(tx("2026-10-10", -300, "Jumbo")), true],
+      [txId(tx("2026-09-10", -100, "Jumbo")), true],
+    ]);
+    const f = forecastToPayday({ transactions: history, since, balance: 1200, items, nokEur: null, today, excluded: new Set(["tijme lucca vervoort"]), picked });
+    expect(f.variable).toBe(400);
+    expect(f.variableMonths.map((m) => m.total)).toEqual([0, 300, 100]);
+    expect(f.left).toBe(1200 - 176 - 400);
   });
 
-  test("zonder vinkje telt de overboeking naar de eigen rekening mee", () => {
-    expect(run([]).variable).toBeCloseTo((100 + 300 + 200 + 575) / 3, 2);
+  test("zonder vinkje bij eigen rekening telt de overboeking van vorige maand mee", () => {
+    expect(run([]).variable).toBe(200 + 575);
   });
 
   test("maanden die niet helemaal in de opgehaalde gegevens vallen tellen niet mee", () => {

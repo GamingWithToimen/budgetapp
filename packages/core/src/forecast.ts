@@ -87,7 +87,7 @@ export interface PastSpending {
   name: string;
   /** Positief, in euro. */
   amount: number;
-  /** False als de gebruiker hem heeft afgestreept. */
+  /** Telt mee: standaard alleen in de laatste maand, daarna wat de gebruiker aan- of uitvinkt. */
   counted: boolean;
 }
 
@@ -100,7 +100,7 @@ export interface Forecast {
   period: { from: string; to: string } | null;
   fixed: FixedDue[];
   fixedTotal: number;
-  /** Geschatte overige uitgaven in de periode, in euro. */
+  /** Overige uitgaven in de periode: de som van wat aangevinkt is, in euro. */
   variable: number;
   /** Hoeveel eerdere maanden de schatting dragen. */
   months: number;
@@ -124,14 +124,14 @@ export interface ForecastInput {
   today: string;
   /** Namen (kleine letters) van eigen rekeningen die niet meetellen. */
   excluded: Set<string>;
-  /** Afgestreepte afschrijvingen (txId) die niet meetellen in de schatting. */
-  ignored?: Set<string>;
+  /** Wat de gebruiker aan- (true) of uitvinkte (false), per txId. De rest volgt de standaard. */
+  picked?: Map<string, boolean>;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** Wat er over is tot het salaris (docs/superpowers/specs/2026-12-04-tot-salaris-design.md). */
-export function forecastToPayday({ transactions, since, balance, items, nokEur, today, excluded, ignored = new Set() }: ForecastInput): Forecast {
+export function forecastToPayday({ transactions, since, balance, items, nokEur, today, excluded, picked = new Map() }: ForecastInput): Forecast {
   const payday = nextPayday(transactions, today, excluded);
   const empty: Forecast = { payday, period: null, fixed: [], fixedTotal: 0, variable: 0, months: 0, variableMonths: [], inEstimate: [], balance, left: null };
   if (!payday) return empty;
@@ -189,12 +189,14 @@ export function forecastToPayday({ transactions, since, balance, items, nokEur, 
       if (t.amount >= 0 || t.date < start || t.date > end || skip(t, excluded) || named.has(key(t.counterparty))) continue;
       if (t.currency === "NOK" && !rateOk) continue;
       const amount = round(-t.amount * (t.currency === "NOK" ? (nokEur as number) : 1));
-      list.push({ id: txId(t), date: t.date, name: t.counterparty, amount, counted: !ignored.has(txId(t)) });
+      // Standaard telt alleen de laatste maand: dat is één periode, net als de periode die nog komt.
+      list.push({ id: txId(t), date: t.date, name: t.counterparty, amount, counted: picked.get(txId(t)) ?? k === 1 });
     }
     list.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
     variableMonths.push({ from: start, to: end, total: round(list.filter((x) => x.counted).reduce((s, x) => s + x.amount, 0)), items: list });
   }
-  const variable = variableMonths.length ? round(variableMonths.reduce((s, m) => s + m.total, 0) / variableMonths.length) : 0;
+  // Precies wat aangevinkt is, over alle maanden samen (gevraagd 4 dec: "tel precies wat ik aangevinkt heb").
+  const variable = round(variableMonths.reduce((s, m) => s + m.total, 0));
 
   return {
     payday,

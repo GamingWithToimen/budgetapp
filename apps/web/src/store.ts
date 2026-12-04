@@ -8,8 +8,19 @@ export const NOK_KEY = "budget-nok-eur";
 export const SNAPSHOT_KEY = "budget-bank-snapshot";
 /** Namen (kleine letters) van eigen rekeningen die niet als uitgave tellen. */
 export const OWN_KEY = "budget-own-accounts";
-/** Afgestreepte afschrijvingen (txId) die niet in de schatting tellen. */
-export const IGNORED_KEY = "budget-ignored-tx";
+/** Aan- (true) of uitgevinkte (false) afschrijvingen per txId, voor de overige uitgaven. */
+export const PICKED_KEY = "budget-picked-tx";
+/** Eerdere versie: alleen uitgevinkte afschrijvingen. Wordt bij het laden omgezet. */
+const IGNORED_KEY = "budget-ignored-tx";
+
+function loadPicked(): Record<string, boolean> {
+  const isMap = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean");
+  const picked = readJson<Record<string, boolean>>(PICKED_KEY, isMap, {});
+  for (const id of readJson<string[]>(IGNORED_KEY, (v) => Array.isArray(v) && v.every((x) => typeof x === "string"), [])) {
+    if (!(id in picked)) picked[id] = false;
+  }
+  return picked;
+}
 
 export interface Snapshot {
   transactions: Transaction[];
@@ -101,15 +112,16 @@ export function useBudget() {
     }
   }, []);
 
-  const [ignored, setIgnoredState] = useState<string[]>(() => readJson<string[]>(IGNORED_KEY, (v) => Array.isArray(v) && v.every((x) => typeof x === "string"), []));
-  const setIgnored = useCallback((next: string[]) => {
-    setIgnoredState(next);
+  const [picked, setPickedState] = useState<Record<string, boolean>>(loadPicked);
+  const setPicked = useCallback((next: Record<string, boolean>) => {
+    setPickedState(next);
     try {
-      localStorage.setItem(IGNORED_KEY, JSON.stringify(next));
+      localStorage.setItem(PICKED_KEY, JSON.stringify(next));
+      localStorage.removeItem(IGNORED_KEY);
     } catch {
       setNotice("storageWrite");
     }
   }, []);
 
-  return { items, setItems, notice, setNotice, nokEur, setNokEur, snapshot, saveSync, own, setOwn, ignored, setIgnored };
+  return { items, setItems, notice, setNotice, nokEur, setNokEur, snapshot, saveSync, own, setOwn, picked, setPicked };
 }
