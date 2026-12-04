@@ -164,7 +164,7 @@ export default function App() {
         onImportCsv={importCsv}
         onBackupDownload={() => downloadBackup(items)}
         onBackupRestore={restoreBackup}
-        forecast={<Forecast items={items} nokEur={nokEur} snapshot={budget.snapshot} own={budget.own} setOwn={budget.setOwn} onSync={refreshForecast} />}
+        forecast={<Forecast items={items} nokEur={nokEur} snapshot={budget.snapshot} own={budget.own} setOwn={budget.setOwn} ignored={budget.ignored} setIgnored={budget.setIgnored} onSync={refreshForecast} />}
       >
         <Converter rate={nokEur} date={rateDate} />
         <Banks

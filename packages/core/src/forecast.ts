@@ -71,13 +71,28 @@ export function nextPayday(transactions: Transaction[], today: string, excluded:
 
 export interface FixedDue {
   name: string;
-  /** De dag van de maand; null bij per week (die tellen per volle week, los van de dag). */
+  /** De dag van de maand; null bij per (2) week (die tellen per volle periode, los van de dag). */
   day: number | null;
-  /** Bij per week: hoeveel volle weken er in de periode vallen. */
-  weeks?: number;
+  /** Per (2) week: om de hoeveel weken, en hoe vaak dat in de periode valt. */
+  every?: 1 | 2;
+  times?: number;
   /** In euro. */
   amount: number;
 }
+
+/** Eén afschrijving in de vergeleken dagen van een eerdere maand. */
+export interface PastSpending {
+  id: string;
+  date: string;
+  name: string;
+  /** Positief, in euro. */
+  amount: number;
+  /** False als de gebruiker hem heeft afgestreept. */
+  counted: boolean;
+}
+
+/** Vaste sleutel voor een transactie, om afstrepen te bewaren. */
+export const txId = (t: Transaction) => `${t.date}|${t.amount}|${t.counterparty}`;
 
 export interface Forecast {
   payday: Payday | null;
@@ -89,6 +104,10 @@ export interface Forecast {
   variable: number;
   /** Hoeveel eerdere maanden de schatting dragen. */
   months: number;
+  /** Per eerdere maand (nieuwste eerst) de afschrijvingen achter de schatting. */
+  variableMonths: { from: string; to: string; total: number; items: PastSpending[] }[];
+  /** Lasten per (2) week die de bank onder een andere naam kent: die zitten al in de schatting. */
+  inEstimate: string[];
   balance: number | null;
   /** Saldo − vaste lasten − overige uitgaven; null zonder saldo of salaris. */
   left: number | null;
@@ -105,14 +124,16 @@ export interface ForecastInput {
   today: string;
   /** Namen (kleine letters) van eigen rekeningen die niet meetellen. */
   excluded: Set<string>;
+  /** Afgestreepte afschrijvingen (txId) die niet meetellen in de schatting. */
+  ignored?: Set<string>;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** Wat er over is tot het salaris (docs/superpowers/specs/2026-12-04-tot-salaris-design.md). */
-export function forecastToPayday({ transactions, since, balance, items, nokEur, today, excluded }: ForecastInput): Forecast {
+export function forecastToPayday({ transactions, since, balance, items, nokEur, today, excluded, ignored = new Set() }: ForecastInput): Forecast {
   const payday = nextPayday(transactions, today, excluded);
-  const empty: Forecast = { payday, period: null, fixed: [], fixedTotal: 0, variable: 0, months: 0, balance, left: null };
+  const empty: Forecast = { payday, period: null, fixed: [], fixedTotal: 0, variable: 0, months: 0, variableMonths: [], inEstimate: [], balance, left: null };
   if (!payday) return empty;
   const from = addDays(today, 1);
   const to = addDays(payday.date, -1);
@@ -126,15 +147,27 @@ export function forecastToPayday({ transactions, since, balance, items, nokEur, 
   // Vaste lasten met een vaste plek in de periode.
   const fixed: FixedDue[] = [];
   const named = new Set<string>();
+  const inEstimate: string[] = [];
+  const known = new Set(transactions.map((t) => key(t.counterparty)));
   for (const i of items) {
     if (i.type !== "cost" || i.amount === null) continue;
     const amount = eur(i);
-    if (i.freq === "m" || i.freq === "v" || i.freq === "w") named.add(key(i.name));
+    if (i.freq === "w" || i.freq === "t") {
+      // Kent de bank hem niet onder deze naam (tanken heet daar het tankstation), dan zit hij al in de schatting.
+      if (!known.has(key(i.name))) {
+        inEstimate.push(i.name);
+        continue;
+      }
+      named.add(key(i.name));
+      if (amount === null) continue;
+      const every = i.freq === "w" ? 1 : 2;
+      const times = Math.floor(days.length / (7 * every));
+      if (times > 0) fixed.push({ name: i.name, day: null, every, times, amount: round(amount * times) });
+      continue;
+    }
+    if (i.freq === "m" || i.freq === "v") named.add(key(i.name));
     if (amount === null) continue;
-    if (i.freq === "w") {
-      const weeks = Math.floor(days.length / 7);
-      if (weeks > 0) fixed.push({ name: i.name, day: null, weeks, amount: round(amount * weeks) });
-    } else if ((i.freq === "m" || i.freq === "v") && i.day !== null) {
+    if ((i.freq === "m" || i.freq === "v") && i.day !== null) {
       const hits = days.filter((d) => {
         const [y, m] = d.split("-").map(Number) as [number, number];
         return dayOfMonth(d) === Math.min(i.day as number, daysIn(y, m - 1));
@@ -146,20 +179,22 @@ export function forecastToPayday({ transactions, since, balance, items, nokEur, 
   const fixedTotal = round(fixed.reduce((s, f) => s + f.amount, 0));
 
   // Overige uitgaven: dezelfde dagen in eerdere maanden, alleen maanden die de gegevens helemaal dekken.
-  const sums: number[] = [];
+  const variableMonths: Forecast["variableMonths"] = [];
   for (let k = 1; k <= MONTHS_BACK; k++) {
     const start = addMonths(from, -k);
     const end = addMonths(to, -k);
     if (start < since) continue;
-    let sum = 0;
+    const list: PastSpending[] = [];
     for (const t of transactions) {
       if (t.amount >= 0 || t.date < start || t.date > end || skip(t, excluded) || named.has(key(t.counterparty))) continue;
       if (t.currency === "NOK" && !rateOk) continue;
-      sum += -t.amount * (t.currency === "NOK" ? (nokEur as number) : 1);
+      const amount = round(-t.amount * (t.currency === "NOK" ? (nokEur as number) : 1));
+      list.push({ id: txId(t), date: t.date, name: t.counterparty, amount, counted: !ignored.has(txId(t)) });
     }
-    sums.push(sum);
+    list.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+    variableMonths.push({ from: start, to: end, total: round(list.filter((x) => x.counted).reduce((s, x) => s + x.amount, 0)), items: list });
   }
-  const variable = sums.length ? round(sums.reduce((s, n) => s + n, 0) / sums.length) : 0;
+  const variable = variableMonths.length ? round(variableMonths.reduce((s, m) => s + m.total, 0) / variableMonths.length) : 0;
 
   return {
     payday,
@@ -167,7 +202,9 @@ export function forecastToPayday({ transactions, since, balance, items, nokEur, 
     fixed,
     fixedTotal,
     variable,
-    months: sums.length,
+    months: variableMonths.length,
+    variableMonths,
+    inEstimate,
     balance,
     left: balance === null ? null : round(balance - fixedTotal - variable),
   };

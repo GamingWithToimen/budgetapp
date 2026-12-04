@@ -10,6 +10,9 @@ interface Props {
   snapshot: Snapshot | null;
   own: string[];
   setOwn(next: string[]): void;
+  /** Afgestreepte afschrijvingen (txId) die niet meetellen. */
+  ignored: string[];
+  setIgnored(next: string[]): void;
   /** Haalt bij de bank op en bewaart; meldingen lopen via de app. */
   onSync(): Promise<void>;
 }
@@ -21,7 +24,7 @@ const todayIso = () => {
 };
 
 /** "Tot je salaris" (docs/superpowers/specs/2026-12-04-tot-salaris-design.md). */
-export function Forecast({ items, nokEur, snapshot, own, setOwn, onSync }: Props) {
+export function Forecast({ items, nokEur, snapshot, own, setOwn, ignored, setIgnored, onSync }: Props) {
   const { t, money, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [hasBank, setHasBank] = useState(false);
@@ -48,9 +51,9 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, onSync }: Props
   const f = useMemo(
     () =>
       snapshot
-        ? forecastToPayday({ transactions: snapshot.transactions, since: snapshot.since, balance, items, nokEur, today: todayIso(), excluded: new Set(own) })
+        ? forecastToPayday({ transactions: snapshot.transactions, since: snapshot.since, balance, items, nokEur, today: todayIso(), excluded: new Set(own), ignored: new Set(ignored) })
         : null,
-    [snapshot, balance, items, nokEur, own],
+    [snapshot, balance, items, nokEur, own, ignored],
   );
   const candidates = useMemo(() => (snapshot ? spendingCounterparties(snapshot.transactions) : []), [snapshot]);
 
@@ -61,6 +64,8 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, onSync }: Props
     onSync().finally(() => setBusy(false));
   };
   const longDate = (iso: string) => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  const shortDate = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  const toggleTx = (id: string) => setIgnored(ignored.includes(id) ? ignored.filter((x) => x !== id) : [...ignored, id]);
   const toggle = (name: string) => {
     const k = name.trim().toLowerCase();
     setOwn(own.includes(k) ? own.filter((x) => x !== k) : [...own, k]);
@@ -104,19 +109,44 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, onSync }: Props
               <div key={x.name} className="line sub">
                 <span>
                   {x.name}
-                  {x.weeks ? <small> · {t.forecast.perWeek(x.weeks)}</small> : x.day !== null && <small> · {t.day} {x.day}</small>}
+                  {x.every ? <small> · {t.forecast.repeat(x.every, x.times ?? 0)}</small> : x.day !== null && <small> · {t.day} {x.day}</small>}
                 </span>
                 <span>− {money(x.amount)}</span>
               </div>
             ))}
-            <div className="line">
-              <span>
-                {t.forecast.variable}
-                <small>{t.forecast.variableHelp(f.months)}</small>
-              </span>
-              <b>− {money(f.variable)}</b>
-            </div>
+            {/* Uitklappen om zelf af te strepen wat niet had moeten meetellen. */}
+            <details className="more">
+              <summary className="line">
+                <span>
+                  {t.forecast.variable}
+                  <small>{t.forecast.variableHelp(f.months)}</small>
+                </span>
+                <b>− {money(f.variable)}</b>
+              </summary>
+              <p className="muted">{t.forecast.variableTick}</p>
+              {f.variableMonths.map((m) => (
+                <div key={m.from} className="past">
+                  <div className="line sub head">
+                    <span>
+                      {shortDate(m.from)} – {shortDate(m.to)}
+                    </span>
+                    <span>{money(m.total)}</span>
+                  </div>
+                  {m.items.length === 0 && <p className="muted">{t.forecast.nothing}</p>}
+                  {m.items.map((x, n) => (
+                    <label key={`${x.id}#${n}`} className={x.counted ? "check" : "check off"}>
+                      <input type="checkbox" checked={x.counted} onChange={() => toggleTx(x.id)} />
+                      <span>
+                        {shortDate(x.date)} {x.name}
+                      </span>
+                      <small>{money(x.amount)}</small>
+                    </label>
+                  ))}
+                </div>
+              ))}
+            </details>
           </div>
+          {f.inEstimate.length > 0 && <p className="muted">{t.forecast.inEstimate(f.inEstimate.join(", "))}</p>}
           <p className="muted">{t.forecast.salary(f.payday.from, longDate(f.payday.date), money(f.payday.amount))}</p>
           <details>
             <summary>{t.forecast.own}</summary>

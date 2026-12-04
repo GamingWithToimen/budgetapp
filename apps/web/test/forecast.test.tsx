@@ -73,7 +73,7 @@ describe("Tot je salaris", () => {
     expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00");
 
     await userEvent.click(within(b).getByText("Eigen rekeningen niet meetellen"));
-    await userEvent.click(within(b).getByRole("checkbox", { name: /TIJME LUCCA VERVOORT/ }));
+    await userEvent.click(within(b).getByRole("checkbox", { name: /^TIJME LUCCA VERVOORT/ }));
 
     // 1200 − 166 − (100 + 300 + 200) / 3 = 834
     expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 834,00");
@@ -102,11 +102,41 @@ describe("Tot je salaris", () => {
   });
 
   test("een last per week toont 'per week' in plaats van een dag", async () => {
-    localStorage.setItem("maandbudget-v2", JSON.stringify([...ITEMS, { id: "t", type: "cost", name: "Tanken", amount: 60, day: 28, freq: "w", cat: "Vervoer", currency: "EUR" }]));
+    localStorage.setItem("maandbudget-v2", JSON.stringify([...ITEMS, { id: "s", type: "cost", name: "Basic-Fit", amount: 10, day: 28, freq: "w", cat: "Overig", currency: "EUR" }]));
+    const withGym = [...TX, tx("2026-11-24", -10, "Basic-Fit")];
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: withGym, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
+    renderApp();
+    const line = within(await block()).getAllByText("Basic-Fit").map((e) => e.closest(".line.sub")).find(Boolean) as HTMLElement;
+    expect(norm(line.textContent)).toBe("Basic-Fit · per week, 1× tot je salaris− € 10,00");
+  });
+
+  test("overige uitgaven klappen open; afstrepen telt direct door en blijft bewaard", async () => {
     localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
     renderApp();
-    const line = within(await block()).getByText("Tanken").closest(".line") as HTMLElement;
-    expect(norm(line.textContent)).toBe("Tanken · per week, 1 volle week tot je salaris− € 60,00");
+    const b = await block();
+    await userEvent.click(within(b).getByText("Overige uitgaven (schatting)"));
+    const details = within(b).getByText("Overige uitgaven (schatting)").closest("details") as HTMLElement;
+    expect(details).toHaveAttribute("open");
+    // november: Jumbo 200 + overboeking 600
+    expect(norm(within(details).getByText("5 nov – 17 nov").parentElement?.textContent)).toBe("5 nov – 17 nov€ 800,00");
+
+    const transfer = within(details).getByRole("checkbox", { name: /12 nov TIJME LUCCA VERVOORT/ });
+    expect(transfer).toBeChecked();
+    await userEvent.click(transfer);
+
+    expect(norm(within(details).getByText("5 nov – 17 nov").parentElement?.textContent)).toBe("5 nov – 17 nov€ 200,00");
+    // 1200 − 166 − (100 + 300 + 200) / 3
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 834,00");
+    expect(JSON.parse(localStorage.getItem("budget-ignored-tx") ?? "[]")).toEqual(["2026-11-12|-600|TIJME LUCCA VERVOORT"]);
+  });
+
+  test("tanken om de 2 weken zit al in de schatting en telt niet dubbel", async () => {
+    localStorage.setItem("maandbudget-v2", JSON.stringify([...ITEMS, { id: "t", type: "cost", name: "Tanken", amount: 60, day: 28, freq: "t", cat: "Vervoer", currency: "EUR" }]));
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
+    renderApp();
+    const b = await block();
+    expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 634,00");
+    expect(within(b).getByText(/Tanken zit al in de schatting/)).toBeInTheDocument();
   });
 
   test("zonder bankkoppeling en zonder gegevens geen blok", async () => {

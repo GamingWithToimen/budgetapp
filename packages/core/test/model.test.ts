@@ -50,6 +50,7 @@ describe("totalEur", () => {
 
   test("rekent frequenties om naar per maand", () => {
     expect(totalEur([it({ freq: "j", amount: 120 }), it({ freq: "w", amount: 12 })], "cost", null).total).toBeCloseTo(10 + 52);
+    expect(totalEur([it({ freq: "t", amount: 60 })], "cost", null).total).toBeCloseTo(130);
   });
   test("rekent NOK om met de koers", () => {
     expect(totalEur([it({ currency: "NOK", amount: 1000 })], "cost", 0.085)).toEqual({ total: 85, skippedNok: 0 });

@@ -1,5 +1,5 @@
 export type ItemType = "cost" | "income";
-export type Freq = "m" | "v" | "w" | "k" | "j";
+export type Freq = "m" | "v" | "w" | "t" | "k" | "j";
 export type Cat = "Wonen" | "Verzekering" | "Abonnement" | "Vervoer" | "Overig";
 export type Currency = "EUR" | "NOK";
 
@@ -15,7 +15,7 @@ export interface Item {
 }
 
 /** Factor om een bedrag met deze frequentie om te rekenen naar per maand. */
-export const FREQ: Record<Freq, number> = { m: 1, v: 13 / 12, w: 52 / 12, k: 1 / 3, j: 1 / 12 };
+export const FREQ: Record<Freq, number> = { m: 1, v: 13 / 12, w: 52 / 12, t: 26 / 12, k: 1 / 3, j: 1 / 12 };
 export const FREQ_KEYS = Object.keys(FREQ) as Freq[];
 export const CATS: readonly Cat[] = ["Wonen", "Verzekering", "Abonnement", "Vervoer", "Overig"];
 

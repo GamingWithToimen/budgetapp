@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { forecastToPayday, isSavings, nextPayday, spendingCounterparties, type Transaction } from "../src";
+import { forecastToPayday, isSavings, nextPayday, spendingCounterparties, txId, type Transaction } from "../src";
 import type { Item } from "../src";
 
 const tx = (date: string, amount: number, counterparty: string, description = ""): Transaction => ({
@@ -40,6 +40,8 @@ const history: Transaction[] = [
   // buiten de periode (na het salaris)
   tx("2026-11-25", -900, "Amazon"),
   tx("2026-12-02", -40, "Jumbo"),
+  // de sportschool schrijft onder dezelfde naam af, buiten de vergeleken dagen
+  tx("2026-11-24", -10, "Sportschool"),
 ];
 const today = "2026-12-04";
 /** De eerste dag die de opgehaalde gegevens dekken (90 dagen terug). */
@@ -88,12 +90,45 @@ describe("forecastToPayday", () => {
       ["ASR Aanvullende Ziektekosten", 166],
       ["Sportschool", 10],
     ]);
-    expect(f.fixed[1]).toEqual({ name: "Sportschool", day: null, weeks: 1, amount: 10 });
+    expect(f.fixed[1]).toEqual({ name: "Sportschool", day: null, every: 1, times: 1, amount: 10 });
     expect(f.fixedTotal).toBe(176);
     // Jumbo 100, 300, 200 → gemiddeld 200; sparen, eigen rekening en ASR tellen niet
     expect(f.months).toBe(3);
     expect(f.variable).toBe(200);
     expect(f.left).toBe(1200 - 176 - 200);
+  });
+
+  test("een last per (2) week die de bank onder een andere naam kent, zit al in de schatting en telt niet dubbel", () => {
+    const tanken = item("Tanken", 60, 28, "t");
+    const f = forecastToPayday({ transactions: history, since, balance: 1200, items: [...items, tanken], nokEur: null, today, excluded: new Set(["tijme lucca vervoort"]) });
+    expect(f.fixed.map((x) => x.name)).toEqual(["ASR Aanvullende Ziektekosten", "Sportschool"]);
+    expect(f.inEstimate).toEqual(["Tanken"]);
+    expect(f.left).toBe(1200 - 176 - 200);
+  });
+
+  test("per 2 weken telt per volle twee weken", () => {
+    const kapper = item("Kapper", 30, null, "t");
+    const withKapper = [...history, tx("2026-11-21", -30, "Kapper")];
+    const f = forecastToPayday({ transactions: withKapper, since, balance: 1000, items: [kapper], nokEur: null, today: "2026-11-25", excluded: new Set() });
+    // 26 nov – 17 dec = 22 dagen: één keer
+    expect(f.fixed).toEqual([{ name: "Kapper", day: null, every: 2, times: 1, amount: 30 }]);
+  });
+
+  test("de schatting is uit te klappen: per eerdere maand elke afschrijving", () => {
+    const f = run();
+    expect(f.variableMonths.map((m) => [m.from, m.to, m.total])).toEqual([
+      ["2026-11-05", "2026-11-17", 200],
+      ["2026-10-05", "2026-10-17", 300],
+      ["2026-09-05", "2026-09-17", 100],
+    ]);
+    expect(f.variableMonths[0]!.items).toEqual([{ id: txId(tx("2026-11-10", -200, "Jumbo")), date: "2026-11-10", name: "Jumbo", amount: 200, counted: true }]);
+  });
+
+  test("een afgestreepte afschrijving telt niet mee, maar blijft zichtbaar", () => {
+    const ignored = new Set([txId(tx("2026-10-10", -300, "Jumbo"))]);
+    const f = forecastToPayday({ transactions: history, since, balance: 1200, items, nokEur: null, today, excluded: new Set(["tijme lucca vervoort"]), ignored });
+    expect(f.variable).toBe(100);
+    expect(f.variableMonths[1]).toMatchObject({ total: 0, items: [{ name: "Jumbo", counted: false }] });
   });
 
   test("zonder vinkje telt de overboeking naar de eigen rekening mee", () => {

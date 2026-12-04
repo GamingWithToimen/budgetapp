@@ -42,3 +42,12 @@ main{padding:40px 32px 110px}
 label.check{flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:15px;padding:6px 0}
 label.check input{width:22px;min-height:22px;height:22px;accent-color:var(--accent)}label.check small{color:var(--muted);margin-left:auto}
 .forecast .two{align-items:center}
+/* Uitklapbare schatting: per eerdere maand de afschrijvingen om af te strepen. */
+details.more summary{list-style:none;cursor:pointer}details.more summary::-webkit-details-marker{display:none}
+details.more summary span::after{content:" ▾";color:var(--muted);font-size:13px}details.more[open] summary span::after{content:" ▴"}
+details.more summary small::after{content:none}
+details.more > p{margin:4px 0 8px}
+.past{border-top:1px solid var(--line);padding:6px 0}
+.past .head{padding-left:0;color:var(--text);font-weight:600}
+label.check.off span{color:var(--muted);text-decoration:line-through}
+label.check span{flex:1;min-width:0;overflow-wrap:anywhere}

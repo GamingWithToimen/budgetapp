@@ -8,6 +8,8 @@ export const NOK_KEY = "budget-nok-eur";
 export const SNAPSHOT_KEY = "budget-bank-snapshot";
 /** Namen (kleine letters) van eigen rekeningen die niet als uitgave tellen. */
 export const OWN_KEY = "budget-own-accounts";
+/** Afgestreepte afschrijvingen (txId) die niet in de schatting tellen. */
+export const IGNORED_KEY = "budget-ignored-tx";
 
 export interface Snapshot {
   transactions: Transaction[];
@@ -99,5 +101,15 @@ export function useBudget() {
     }
   }, []);
 
-  return { items, setItems, notice, setNotice, nokEur, setNokEur, snapshot, saveSync, own, setOwn };
+  const [ignored, setIgnoredState] = useState<string[]>(() => readJson<string[]>(IGNORED_KEY, (v) => Array.isArray(v) && v.every((x) => typeof x === "string"), []));
+  const setIgnored = useCallback((next: string[]) => {
+    setIgnoredState(next);
+    try {
+      localStorage.setItem(IGNORED_KEY, JSON.stringify(next));
+    } catch {
+      setNotice("storageWrite");
+    }
+  }, []);
+
+  return { items, setItems, notice, setNotice, nokEur, setNokEur, snapshot, saveSync, own, setOwn, ignored, setIgnored };
 }
