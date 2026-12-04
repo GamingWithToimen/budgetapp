@@ -99,7 +99,7 @@ export const nb = {
     inEstimate: (names: string) => `${names} er allerede med i anslaget: banken kjenner det under et annet navn (for eksempel bensinstasjonen).`,
     sum: (parts: string, total: string) => `Krysset av: ${parts} = ${total}`,
     nothing: "Ingenting gikk ut.",
-    perDay: (amount: string, days: number) => `${amount} per dag, ${days} ${days === 1 ? "dag" : "dager"}`,
+    perDay: (amount: string, days: number) => `Å bruke per dag: ${amount} (${days} ${days === 1 ? "dag" : "dager"} igjen)`,
     warnAt: "Varsle under (€)",
     nextTitle: "Etter lønning",
     atPayday: "Ved lønning",

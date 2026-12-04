@@ -57,7 +57,7 @@ describe("dagbudget en waarschuwing", () => {
     snapshot();
     renderApp();
     // 1200 − 166 − 800 = 234, over 14 dagen (vandaag t/m 17 december)
-    expect(norm(within(await section("Tot je salaris")).getByTestId("per-day").textContent)).toBe("€ 16,71 per dag, 14 dagen");
+    expect(norm(within(await section("Tot je salaris")).getByTestId("per-day").textContent)).toBe("Per dag te besteden: € 16,71 (nog 14 dagen)");
   });
 
   test("oranje onder de eigen grens, rood onder nul; de grens blijft bewaard", async () => {

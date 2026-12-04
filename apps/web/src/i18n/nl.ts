@@ -97,7 +97,7 @@ export const nl = {
     inEstimate: (names: string) => `${names} zit al in de schatting: de bank kent het onder een andere naam (bijvoorbeeld het tankstation).`,
     sum: (parts: string, total: string) => `Aangevinkt: ${parts} = ${total}`,
     nothing: "Niets afgeschreven.",
-    perDay: (amount: string, days: number) => `${amount} per dag, ${days} ${days === 1 ? "dag" : "dagen"}`,
+    perDay: (amount: string, days: number) => `Per dag te besteden: ${amount} (nog ${days} ${days === 1 ? "dag" : "dagen"})`,
     warnAt: "Waarschuw onder (€)",
     nextTitle: "Na je salaris",
     atPayday: "Bij je salaris",

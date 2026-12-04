@@ -53,7 +53,7 @@ label.check.off span{color:var(--muted);text-decoration:line-through}
 label.check span{flex:1;min-width:0;overflow-wrap:anywhere}
 .sum{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
 /* Dagbudget en waarschuwing */
-.hero small{display:block;font-size:14px;color:var(--muted)}
+.forecast .hero small{display:block;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1);font-size:18px;font-weight:600;color:var(--text)}
 .forecast .hero.low{box-shadow:inset 0 0 0 2px var(--warn)}.forecast .hero.low b{color:var(--warn)}
 .forecast .hero.neg{box-shadow:inset 0 0 0 2px #ff8a7a}.forecast .hero.neg b{color:#ff8a7a}
 label.inline{flex-direction:row;align-items:center;gap:10px}label.inline input{width:120px;min-height:40px}

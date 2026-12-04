@@ -99,7 +99,7 @@ export const en = {
     inEstimate: (names: string) => `${names} is already in the estimate: the bank knows it under another name (for example the petrol station).`,
     sum: (parts: string, total: string) => `Ticked: ${parts} = ${total}`,
     nothing: "Nothing went out.",
-    perDay: (amount: string, days: number) => `${amount} per day, ${days} ${days === 1 ? "day" : "days"}`,
+    perDay: (amount: string, days: number) => `To spend per day: ${amount} (${days} ${days === 1 ? "day" : "days"} left)`,
     warnAt: "Warn below (€)",
     nextTitle: "After payday",
     atPayday: "At payday",
