@@ -93,6 +93,7 @@ export const nb = {
     variableHelp: (n: number) => (n ? `snitt av de samme dagene i ${n} tidligere ${n === 1 ? "måned" : "måneder"}` : "ingen tidligere måneder å sammenligne med"),
     salary: (from: string, date: string, amount: string) => `Lønn fra ${from} ventet ${date} (sist ${amount}). Sparing teller ikke.`,
     updated: (when: string) => `Oppdatert ${when}`,
+    perWeek: (n: number) => `ukentlig, ${n} ${n === 1 ? "hel uke" : "hele uker"} til lønning`,
     own: "Ikke tell egne kontoer",
     ownHelp: "Kryss av overføringer til dine egne kontoer; de teller da ikke som utgifter.",
   },

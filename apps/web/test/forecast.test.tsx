@@ -101,6 +101,14 @@ describe("Tot je salaris", () => {
     expect(norm(within(await block()).getByTestId("left").textContent)).toBe("€ 634,00");
   });
 
+  test("een last per week toont 'per week' in plaats van een dag", async () => {
+    localStorage.setItem("maandbudget-v2", JSON.stringify([...ITEMS, { id: "t", type: "cost", name: "Tanken", amount: 60, day: 28, freq: "w", cat: "Vervoer", currency: "EUR" }]));
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
+    renderApp();
+    const line = within(await block()).getByText("Tanken").closest(".line") as HTMLElement;
+    expect(norm(line.textContent)).toBe("Tanken · per week, 1 volle week tot je salaris− € 60,00");
+  });
+
   test("zonder bankkoppeling en zonder gegevens geen blok", async () => {
     routes["GET /api/banks"] = () => json({ configured: true, banks: [] });
     renderApp();

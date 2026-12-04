@@ -104,7 +104,7 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, onSync }: Props
               <div key={x.name} className="line sub">
                 <span>
                   {x.name}
-                  {x.day !== null && <small> · {t.day} {x.day}</small>}
+                  {x.weeks ? <small> · {t.forecast.perWeek(x.weeks)}</small> : x.day !== null && <small> · {t.day} {x.day}</small>}
                 </span>
                 <span>− {money(x.amount)}</span>
               </div>

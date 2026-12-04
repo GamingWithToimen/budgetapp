@@ -88,6 +88,7 @@ describe("forecastToPayday", () => {
       ["ASR Aanvullende Ziektekosten", 166],
       ["Sportschool", 10],
     ]);
+    expect(f.fixed[1]).toEqual({ name: "Sportschool", day: null, weeks: 1, amount: 10 });
     expect(f.fixedTotal).toBe(176);
     // Jumbo 100, 300, 200 → gemiddeld 200; sparen, eigen rekening en ASR tellen niet
     expect(f.months).toBe(3);

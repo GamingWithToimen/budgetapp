@@ -71,7 +71,10 @@ export function nextPayday(transactions: Transaction[], today: string, excluded:
 
 export interface FixedDue {
   name: string;
+  /** De dag van de maand; null bij per week (die tellen per volle week, los van de dag). */
   day: number | null;
+  /** Bij per week: hoeveel volle weken er in de periode vallen. */
+  weeks?: number;
   /** In euro. */
   amount: number;
 }
@@ -130,7 +133,7 @@ export function forecastToPayday({ transactions, since, balance, items, nokEur, 
     if (amount === null) continue;
     if (i.freq === "w") {
       const weeks = Math.floor(days.length / 7);
-      if (weeks > 0) fixed.push({ name: i.name, day: i.day, amount: round(amount * weeks) });
+      if (weeks > 0) fixed.push({ name: i.name, day: null, weeks, amount: round(amount * weeks) });
     } else if ((i.freq === "m" || i.freq === "v") && i.day !== null) {
       const hits = days.filter((d) => {
         const [y, m] = d.split("-").map(Number) as [number, number];

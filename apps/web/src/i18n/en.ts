@@ -93,6 +93,7 @@ export const en = {
     variableHelp: (n: number) => (n ? `average of the same days in ${n} earlier ${n === 1 ? "month" : "months"}` : "no earlier months to compare with"),
     salary: (from: string, date: string, amount: string) => `Salary from ${from} expected on ${date} (last ${amount}). Savings are left out.`,
     updated: (when: string) => `Updated ${when}`,
+    perWeek: (n: number) => `weekly, ${n} full ${n === 1 ? "week" : "weeks"} until payday`,
     own: "Leave out own accounts",
     ownHelp: "Tick transfers to your own accounts; they then don't count as spending.",
   },

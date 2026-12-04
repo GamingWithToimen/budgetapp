@@ -91,6 +91,7 @@ export const nl = {
     variableHelp: (n: number) => (n ? `gemiddelde van dezelfde dagen in ${n} eerdere ${n === 1 ? "maand" : "maanden"}` : "geen eerdere maanden om mee te vergelijken"),
     salary: (from: string, date: string, amount: string) => `Salaris van ${from} verwacht op ${date} (laatst ${amount}). Sparen telt niet mee.`,
     updated: (when: string) => `Bijgewerkt ${when}`,
+    perWeek: (n: number) => `per week, ${n} ${n === 1 ? "volle week" : "volle weken"} tot je salaris`,
     own: "Eigen rekeningen niet meetellen",
     ownHelp: "Vink overboekingen naar je eigen rekeningen aan; die tellen dan niet als uitgave.",
   },
