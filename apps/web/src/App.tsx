@@ -4,6 +4,7 @@ import { Banks } from "./components/Banks";
 import { Nav, type NavKey } from "./components/Nav";
 import { Converter } from "./components/Converter";
 import { Forecast } from "./components/Forecast";
+import { Insights } from "./components/Insights";
 import { getRate, sync, type SyncResult } from "./api";
 import { useI18n } from "./i18n";
 import { downloadBackup, readBackup } from "./backup";
@@ -74,7 +75,12 @@ export default function App() {
     const name = (key: string) => key.split(":").slice(1).join(":") || key;
     const expired = r.errors.filter((e) => e.error === "expired").map((e) => name(e.bank));
     const failed = r.errors.filter((e) => e.error === "failed").map((e) => name(e.bank));
-    return [expired.length ? t.banks.syncExpired(expired.join(", ")) : "", failed.length ? t.banks.syncFailed(failed.join(", ")) : ""].filter(Boolean).join(" ") || null;
+    const limit = r.errors.filter((e) => e.error === "limit").map((e) => name(e.bank));
+    return (
+      [expired.length ? t.banks.syncExpired(expired.join(", ")) : "", failed.length ? t.banks.syncFailed(failed.join(", ")) : "", limit.length ? t.banks.syncLimit(limit.join(", ")) : ""]
+        .filter(Boolean)
+        .join(" ") || null
+    );
   };
 
   /** "Bijwerken" in Tot je salaris: ophalen en bewaren, zonder naar "Kies wat vast is" te gaan. */
@@ -164,7 +170,23 @@ export default function App() {
         onImportCsv={importCsv}
         onBackupDownload={() => downloadBackup(items)}
         onBackupRestore={restoreBackup}
-        forecast={<Forecast items={items} nokEur={nokEur} snapshot={budget.snapshot} own={budget.own} setOwn={budget.setOwn} picked={budget.picked} setPicked={budget.setPicked} onSync={refreshForecast} />}
+        forecast={
+          <>
+            <Forecast
+              items={items}
+              nokEur={nokEur}
+              snapshot={budget.snapshot}
+              own={budget.own}
+              setOwn={budget.setOwn}
+              picked={budget.picked}
+              setPicked={budget.setPicked}
+              warnAt={budget.warnAt}
+              setWarnAt={budget.setWarnAt}
+              onSync={refreshForecast}
+            />
+            <Insights items={items} setItems={setItems} snapshot={budget.snapshot} own={budget.own} dismissed={budget.dismissed} setDismissed={budget.setDismissed} />
+          </>
+        }
       >
         <Converter rate={nokEur} date={rateDate} />
         <Banks

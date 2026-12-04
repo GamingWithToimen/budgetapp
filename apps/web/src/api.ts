@@ -17,7 +17,7 @@ export interface SyncResult {
   balances: Balance[];
   /** De eerste dag die de transacties dekken. */
   since: string;
-  errors: { bank: string; error: "expired" | "failed" }[];
+  errors: { bank: string; error: "expired" | "failed" | "limit" }[];
 }
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {

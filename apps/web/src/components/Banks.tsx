@@ -52,7 +52,10 @@ export function Banks({ onSynced, onMessage }: Props) {
         const name = (key: string) => (state.kind === "ready" ? state.banks.find((b) => b.key === key)?.name : undefined) ?? key;
         const expired = r.errors.filter((e) => e.error === "expired").map((e) => name(e.bank));
         const failed = r.errors.filter((e) => e.error === "failed").map((e) => name(e.bank));
-        const msg = [expired.length ? t.banks.syncExpired(expired.join(", ")) : "", failed.length ? t.banks.syncFailed(failed.join(", ")) : ""].filter(Boolean).join(" ");
+        const limit = r.errors.filter((e) => e.error === "limit").map((e) => name(e.bank));
+        const msg = [expired.length ? t.banks.syncExpired(expired.join(", ")) : "", failed.length ? t.banks.syncFailed(failed.join(", ")) : "", limit.length ? t.banks.syncLimit(limit.join(", ")) : ""]
+          .filter(Boolean)
+          .join(" ");
         onSynced(r, msg || null);
       },
       (e) => {

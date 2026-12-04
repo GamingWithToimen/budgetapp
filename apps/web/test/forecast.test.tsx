@@ -101,6 +101,14 @@ describe("Tot je salaris", () => {
     expect(norm(within(await block()).getByTestId("left").textContent)).toBe("€ 234,00");
   });
 
+  test("te vaak opgehaald: zegt dat het later weer kan, de gegevens blijven staan", async () => {
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ transactions: TX, balances: [{ bank: "NL:Rabobank", amount: 1200, currency: "EUR" }], since: "2026-09-05", at: "2026-12-04T11:00:00Z" }));
+    routes["POST /api/sync"] = () => json({ ...SYNC, transactions: [], balances: [], errors: [{ bank: "NL:Rabobank", error: "limit" }] });
+    renderApp();
+    await userEvent.click(within(await block()).getByRole("button", { name: "Bijwerken" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Rabobank staat vandaag geen nieuwe ophaalactie meer toe. Probeer het later opnieuw; je laatste gegevens blijven staan.");
+  });
+
   test("een last per week toont 'per week' in plaats van een dag", async () => {
     localStorage.setItem("maandbudget-v2", JSON.stringify([...ITEMS, { id: "s", type: "cost", name: "Basic-Fit", amount: 10, day: 28, freq: "w", cat: "Overig", currency: "EUR" }]));
     const withGym = [...TX, tx("2026-11-24", -10, "Basic-Fit")];

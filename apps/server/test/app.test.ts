@@ -161,6 +161,13 @@ describe("sync", () => {
     expect(res.body.errors).toEqual([]);
   });
 
+  test("429 van de bank geeft limit (te vaak opgehaald vandaag)", async () => {
+    writeFileSync(storePath, JSON.stringify([session({})]));
+    eb.transactions.mockRejectedValue(new EbError(429, "ASPSP_RATE_LIMIT_EXCEEDED"));
+    const res = await request(make()).post("/api/sync").set("Content-Type", "application/json").send("{}");
+    expect(res.body.errors).toEqual([{ bank: "NL:Rabobank", error: "limit" }]);
+  });
+
   test("401 van de bank geeft expired, andere fout geeft failed", async () => {
     writeFileSync(storePath, JSON.stringify([session({ key: "A", accountIds: ["a"] }), session({ key: "B", accountIds: ["b"] })]));
     eb.transactions.mockImplementation(async (id: string) => {

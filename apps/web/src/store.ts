@@ -10,6 +10,10 @@ export const SNAPSHOT_KEY = "budget-bank-snapshot";
 export const OWN_KEY = "budget-own-accounts";
 /** Aan- (true) of uitgevinkte (false) afschrijvingen per txId, voor de overige uitgaven. */
 export const PICKED_KEY = "budget-picked-tx";
+/** Onder dit bedrag kleurt "Tot je salaris" oranje. */
+export const WARN_KEY = "budget-warn-at";
+/** Namen (kleine letters) die niet meer als vergeten vaste last worden voorgesteld. */
+export const DISMISSED_KEY = "budget-dismissed";
 /** Eerdere versie: alleen uitgevinkte afschrijvingen. Wordt bij het laden omgezet. */
 const IGNORED_KEY = "budget-ignored-tx";
 
@@ -123,5 +127,30 @@ export function useBudget() {
     }
   }, []);
 
-  return { items, setItems, notice, setNotice, nokEur, setNokEur, snapshot, saveSync, own, setOwn, picked, setPicked };
+  const [warnAt, setWarnAtState] = useState<number | null>(() => {
+    const raw = localStorage.getItem(WARN_KEY);
+    if (raw === null) return 100;
+    const n = Number(raw);
+    return raw !== "" && Number.isFinite(n) ? n : null;
+  });
+  const setWarnAt = useCallback((n: number | null) => {
+    setWarnAtState(n);
+    try {
+      localStorage.setItem(WARN_KEY, n === null ? "" : String(n));
+    } catch {
+      setNotice("storageWrite");
+    }
+  }, []);
+
+  const [dismissed, setDismissedState] = useState<string[]>(() => readJson<string[]>(DISMISSED_KEY, (v) => Array.isArray(v) && v.every((x) => typeof x === "string"), []));
+  const setDismissed = useCallback((next: string[]) => {
+    setDismissedState(next);
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+    } catch {
+      setNotice("storageWrite");
+    }
+  }, []);
+
+  return { items, setItems, notice, setNotice, nokEur, setNokEur, snapshot, saveSync, own, setOwn, picked, setPicked, warnAt, setWarnAt, dismissed, setDismissed };
 }

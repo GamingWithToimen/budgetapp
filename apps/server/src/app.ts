@@ -134,7 +134,7 @@ export function createApp({ eb, storePath, redirectUrl, now = () => new Date(), 
     const dateFrom = new Date(now().getTime() - SYNC_DAYS * DAY).toISOString().slice(0, 10);
     const transactions: Transaction[] = [];
     const balances: { bank: string; amount: number; currency: string }[] = [];
-    const errors: { bank: string; error: "expired" | "failed" }[] = [];
+    const errors: { bank: string; error: "expired" | "failed" | "limit" }[] = [];
     for (const s of loadSessions(storePath)) {
       if (new Date(s.validUntil).getTime() <= now().getTime()) {
         errors.push({ bank: s.key, error: "expired" });
@@ -157,7 +157,9 @@ export function createApp({ eb, storePath, redirectUrl, now = () => new Date(), 
       } catch (e) {
         const expired = e instanceof EbError && (e.status === 401 || e.status === 403);
         if (!expired) console.error(`Sync ${s.key} mislukt:`, e instanceof Error ? e.message : e);
-        errors.push({ bank: s.key, error: expired ? "expired" : "failed" });
+        // 429: de bank staat maar een paar automatische ophaalacties per dag toe.
+        const limit = e instanceof EbError && e.status === 429;
+        errors.push({ bank: s.key, error: expired ? "expired" : limit ? "limit" : "failed" });
       }
     }
     res.json({ transactions, balances, since: dateFrom, errors });

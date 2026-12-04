@@ -52,3 +52,15 @@ details.more > p{margin:4px 0 8px}
 label.check.off span{color:var(--muted);text-decoration:line-through}
 label.check span{flex:1;min-width:0;overflow-wrap:anywhere}
 .sum{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+/* Dagbudget en waarschuwing */
+.hero small{display:block;font-size:14px;color:var(--muted)}
+.forecast .hero.low{box-shadow:inset 0 0 0 2px var(--warn)}.forecast .hero.low b{color:var(--warn)}
+.forecast .hero.neg{box-shadow:inset 0 0 0 2px #ff8a7a}.forecast .hero.neg b{color:#ff8a7a}
+label.inline{flex-direction:row;align-items:center;gap:10px}label.inline input{width:120px;min-height:40px}
+/* Na je salaris en de inzichten */
+.next{display:flex;flex-direction:column;gap:8px}.next h3{margin:6px 0 0;font-size:15px}
+.insight{display:flex;flex-direction:column;gap:10px}
+.insight details{background:var(--card);border-radius:16px;padding:12px 16px}.insight summary{cursor:pointer}
+.line.cat{display:grid;grid-template-columns:1fr auto 90px}.line.cat small,.line small.up,.line small.down{text-align:right;font-size:13px}
+.line small.up{color:var(--warn)}.line small.down{color:var(--accent)}
+.line > small:last-child:not(:first-child){margin-left:auto}

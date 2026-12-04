@@ -1,5 +1,5 @@
-import { forecastToPayday, spendingCounterparties, type Item } from "@budget/core";
-import { useEffect, useMemo, useState } from "react";
+import { forecastToPayday, nextMonth, spendingCounterparties, totalEur, typicalMonthlySpending, type Item } from "@budget/core";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../api";
 import { useI18n } from "../i18n";
 import type { Snapshot } from "../store";
@@ -13,9 +13,16 @@ interface Props {
   /** Aan- of uitgevinkte afschrijvingen per txId. */
   picked: Record<string, boolean>;
   setPicked(next: Record<string, boolean>): void;
+  /** Onder dit bedrag kleurt het oranje; null = geen waarschuwing. */
+  warnAt: number | null;
+  setWarnAt(n: number | null): void;
   /** Haalt bij de bank op en bewaart; meldingen lopen via de app. */
   onSync(): Promise<void>;
 }
+
+/** Ouder dan dit: bij openen automatisch bijwerken (banken staan zo'n 4 automatische ophaalacties per dag toe). */
+const STALE_MS = 6 * 3_600_000;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 
 /** Vandaag als YYYY-MM-DD in de tijdzone van de gebruiker. */
 const todayIso = () => {
@@ -24,10 +31,19 @@ const todayIso = () => {
 };
 
 /** "Tot je salaris" (docs/superpowers/specs/2026-12-04-tot-salaris-design.md). */
-export function Forecast({ items, nokEur, snapshot, own, setOwn, picked, setPicked, onSync }: Props) {
+export function Forecast({ items, nokEur, snapshot, own, setOwn, picked, setPicked, warnAt, setWarnAt, onSync }: Props) {
   const { t, money, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [hasBank, setHasBank] = useState(false);
+
+  // Alleen bij het openen: zijn de gegevens ouder dan 6 uur, dan stil bijwerken. Pas na de eerste keer "Ophalen".
+  const opened = useRef({ snapshot, onSync });
+  useEffect(() => {
+    const { snapshot: atOpen, onSync: sync } = opened.current;
+    if (!atOpen || Date.now() - Date.parse(atOpen.at) < STALE_MS) return;
+    setBusy(true);
+    sync().finally(() => setBusy(false));
+  }, []);
 
   useEffect(() => {
     if (snapshot) return;
@@ -56,6 +72,12 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, picked, setPick
     [snapshot, balance, items, nokEur, own, picked],
   );
   const candidates = useMemo(() => (snapshot ? spendingCounterparties(snapshot.transactions) : []), [snapshot]);
+  const next = useMemo(() => {
+    if (!snapshot || !f?.payday || f.left === null) return null;
+    const fixedPerMonth = totalEur(items, "cost", nokEur).total;
+    const typicalSpending = typicalMonthlySpending(snapshot.transactions, snapshot.since, todayIso(), items, new Set(own));
+    return { fixedPerMonth, typicalSpending, ...nextMonth({ leftAtPayday: f.left, salary: f.payday.amount, fixedPerMonth, typicalSpending }) };
+  }, [snapshot, f, items, nokEur, own]);
 
   if (!snapshot && !hasBank) return null;
 
@@ -91,10 +113,15 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, picked, setPick
         </>
       ) : (
         <>
-          <div className="hero">
+          <div className={`hero${f.left === null ? "" : f.left < 0 ? " neg" : warnAt !== null && f.left < warnAt ? " low" : ""}`}>
             <span>{t.forecast.leftUntil(longDate(f.payday.date))}</span>
             <b data-testid="left">{f.left === null ? "€ –" : money(f.left)}</b>
             {f.left === null && t.forecast.noBalance}
+            {f.left !== null && f.period && (
+              <small data-testid="per-day">
+                {t.forecast.perDay(money(f.left / daysBetween(todayIso(), f.period.to)), daysBetween(todayIso(), f.period.to))}
+              </small>
+            )}
           </div>
           <div className="lines">
             <div className="line">
@@ -163,6 +190,34 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, picked, setPick
               </label>
             ))}
           </details>
+          <label className="inline">
+            {t.forecast.warnAt}
+            <input type="number" inputMode="decimal" min="0" step="10" value={warnAt ?? ""} onChange={(e) => setWarnAt(e.target.value === "" ? null : Number(e.target.value))} />
+          </label>
+          {next && (
+            <section className="next">
+              <h3>{t.forecast.nextTitle}</h3>
+              <div className="lines">
+                <div className="line">
+                  <span>{t.forecast.atPayday}</span>
+                  <b>{money(next.start)}</b>
+                </div>
+                <div className="line sub">
+                  <span>{t.forecast.fixedPerMonth}</span>
+                  <span>− {money(next.fixedPerMonth)}</span>
+                </div>
+                <div className="line sub">
+                  <span>{t.forecast.typicalPerMonth}</span>
+                  <span>− {money(next.typicalSpending)}</span>
+                </div>
+                <div className="line">
+                  <span>{t.forecast.endOfMonth}</span>
+                  <b data-testid="next-end">{money(next.end)}</b>
+                </div>
+              </div>
+              <p className="muted">{t.forecast.canSave(money(next.canSave))}</p>
+            </section>
+          )}
           <div className="two">
             {button}
             <span className="muted">{t.forecast.updated(new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(snapshot.at)))}</span>
