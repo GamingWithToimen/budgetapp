@@ -125,6 +125,8 @@ describe("Tot je salaris", () => {
     await userEvent.click(transfer);
 
     expect(norm(within(details).getByText("5 nov – 17 nov").parentElement?.textContent)).toBe("5 nov – 17 nov€ 200,00");
+    // De som is zichtbaar: wat aangevinkt is, gedeeld door het aantal maanden.
+    expect(norm(within(details).getByTestId("average").textContent)).toBe("€ 200,00 + € 300,00 + € 100,00 = € 600,00 ÷ 3 maanden = € 200,00 gemiddeld");
     // 1200 − 166 − (100 + 300 + 200) / 3
     expect(norm(within(b).getByTestId("left").textContent)).toBe("€ 834,00");
     expect(JSON.parse(localStorage.getItem("budget-ignored-tx") ?? "[]")).toEqual(["2026-11-12|-600|TIJME LUCCA VERVOORT"]);

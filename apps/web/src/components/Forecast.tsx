@@ -144,6 +144,16 @@ export function Forecast({ items, nokEur, snapshot, own, setOwn, ignored, setIgn
                   ))}
                 </div>
               ))}
+              {f.months > 0 && (
+                <p className="sum" data-testid="average">
+                  {t.forecast.average(
+                    f.variableMonths.map((m) => money(m.total)).join(" + "),
+                    money(f.variableMonths.reduce((s, m) => s + m.total, 0)),
+                    f.months,
+                    money(f.variable),
+                  )}
+                </p>
+              )}
             </details>
           </div>
           {f.inEstimate.length > 0 && <p className="muted">{t.forecast.inEstimate(f.inEstimate.join(", "))}</p>}
